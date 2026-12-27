@@ -1,9 +1,10 @@
 // Fichas: leitura, edição, ligações, busca e listas de cadastro
-import { html, useState } from './preact.js';
+import { html, useState, useEffect, useRef } from './preact.js';
 import * as N from './core.js';
-import { sistema, camposNpc, temValor, camposRegra, TIPOS_REGRA, VARIOS_REGRA, TIPOS_CENA, contadoresDa } from './systems.js';
-import { Ic, Estrela, icDe, TIPOS, tipoDe, Bt, BtIc, Ir, Chip, Vazio, Topo, Abas, Campo, Escolha, Liga, CampoImg, Foto, menu, pergunta, pedeTexto } from './ui.js';
+import { sistema, camposNpc, temValor, camposRegra, TIPOS_REGRA, TIPOS_CENA, contadoresDa } from './systems.js';
+import { Ic, Estrela, icDe, baseDe, TIPOS, tipoDe, Bt, BtIc, Ir, Chip, Vazio, Topo, Abas, Campo, Escolha, Liga, CampoImg, Foto, menu, pergunta, pedeTexto } from './ui.js';
 import { Miniatura } from './mapa.js';
+import { importa } from './telas.js';
 
 /* Campos de texto por tipo. s = segredo do mestre; pub = os jogadores percebem */
 const CAMPOS = {
@@ -46,12 +47,12 @@ export function Ficha({ r, abre }) {
     ${r.t === 'scene' && r.clues.length > 0 && html`<div class="bloco"><h3>Pistas</h3><${Pistas} r=${r}/></div>`}
     ${r.t === 'item' && r.history.length > 0 && html`<div class="bloco"><h3>Por onde passou</h3>${r.history.map((h) => html`<p>${N.fmtData(h.d)}: ${h.l}</p>`)}</div>`}
     ${r.t === 'encounter' && r.results.length > 0 && html`<div class="bloco"><h3>Resultados</h3>${r.results.map((h) => html`<p>${h.t}</p>`)}</div>`}
-    ${nada && html`<p class="vazio">Ficha em branco. Toque em Editar para preencher.</p>`}
+    ${nada && html`<p class="vazio">${r.livro ? 'Só a referência: os detalhes estão nessa página do livro.' : 'Ficha em branco. Toque em Editar para preencher.'}</p>`}
     ${r.tags && html`<div class="tags">${N.etiquetas(r).map((t) => html`<span>${t}</span>`)}</div>`}
     ${rel.length > 0 && html`<div class="bloco"><h3>Ligações</h3>${rel.map((x) => html`<${Rel} x=${x} abre=${abre}/>`)}</div>`}
   </div>`;
 }
-const Rel = ({ x, abre }) => html`<button type="button" class="rel" onClick=${() => abre(x.r)}><${Ic} n=${icDe(x.r)}/><span class="cresce">${x.r.title}<small>${[x.r.t === 'rule' ? x.r.kind : tipoDe(x.r).um, x.porque].filter(Boolean).join(', ')}</small></span><${Ic} n="dir" t="18"/></button>`;
+const Rel = ({ x, abre }) => html`<button type="button" class="rel" onClick=${() => abre(x.r)}><${Ic} n=${icDe(x.r)}/><span class="cresce">${x.r.title}<small>${[tipoDe(x.r).um, x.porque].filter(Boolean).join(', ')}</small></span><${Ic} n="dir" t="18"/></button>`;
 
 /** Olhada rápida: abre por cima da tela atual, sem sair da sessão. */
 export function espia(r) {
@@ -63,32 +64,51 @@ export function espia(r) {
   }, { titulo: r.title });
 }
 
+/** Olhada numa ficha do livro, com a opção de levar para a campanha. */
+export function previa(x) {
+  N.abre(function L() {
+    const ja = N.presentes(x.c)(x);
+    return html`<${Ficha} r=${x} abre=${espia}/><p class="sub">${x.livro}</p>
+      <div class="linha fim">${ja ? html`<${Bt} ic="certo" onClick=${() => N.vai(N.rotaDe(ja))}>Já na campanha: abrir<//>` : html`<${Bt} k="forte" ic="mais" onClick=${() => N.fecha(() => poeNaCampanha(x))}>Usar na campanha<//>`}</div>`;
+  }, { titulo: x.title });
+}
+function poeNaCampanha(x) { const r = N.traz(x); N.avisar(`${r.title}: na campanha.`, ['Abrir', () => N.vai(N.rotaDe(r))]); return r; }
+
 /* ───────── Criar ───────── */
+const kindDe = (aba) => { const k = { npc: 'npc', criatura: 'criatura', ritual: 'Ritual', poder: 'Poder', classe: 'Trilha' }[aba]; return k ? { kind: k } : {}; };
 export async function novaFicha(c, tipo, dados = {}, aoCriar) {
-  const t = tipo === 'criatura' ? 'npc' : tipo;
+  const t = baseDe(tipo);
   const nome = await pedeTexto({ titulo: TIPOS[tipo].nova, rotulo: tipo === 'scene' || tipo === 'rule' || tipo === 'encounter' ? 'Título' : 'Nome' });
   if (!nome) return null;
-  const r = N.cria(t, { c, title: nome, ...(t === 'npc' ? { kind: tipo === 'criatura' ? 'criatura' : 'npc' } : {}), ...dados });
+  const r = N.cria(t, { c, title: nome, ...kindDe(tipo), ...dados });
   if (aoCriar) aoCriar(r); else N.vai(t === 'map' ? N.rotaDe(r) : `#/c/${c}/f/${r.id}/editar`);
   return r;
 }
 
-/* ───────── Escolher fichas para ligar ───────── */
+/* ───────── Escolher fichas: as da campanha primeiro, depois as do livro ───────── */
+const LIMITE = 60;
 export function escolhe({ c, titulo, tipos, marcado, toca, exceto, fechaAoTocar }) {
   N.abre(function S() {
-    const [q, setQ] = useState('');
-    const [tp, setTp] = useState('');
-    let l = (q.trim() ? N.busca(c, q, tipos) : N.todos().filter((r) => r.c === c && tipos.includes(r.t)).sort(N.porTitulo)).filter((r) => r.id !== exceto);
-    if (tp) l = l.filter((r) => icDe(r) === tp);
-    const ks = Object.keys(TIPOS).filter((k) => tipos.includes(k === 'criatura' ? 'npc' : k));
-    const criar = tp || (ks.length === 1 ? ks[0] : '');
+    const ks = Object.keys(TIPOS).filter((k) => tipos.includes(baseDe(k)));
+    const [q, setQ] = useState(''), [tp, setTp] = useState('');
+    const aba = tp || (ks.length === 1 ? ks[0] : ''), serve = (r) => r.id !== exceto && (!aba || icDe(r) === aba);
+    const l = (q.trim() ? N.busca(c, q, tipos) : N.todos().filter((r) => r.c === c && tipos.includes(r.t)).sort(N.porTitulo)).filter(serve);
+    const tem = N.presentes(c), cat = N.catalogo(c);
+    // sem busca nem tipo escolhido, a lista do livro seria longa demais
+    const todosLv = (q.trim() ? N.buscaEm(cat, q, tipos) : cat.filter((r) => tipos.includes(r.t)).sort(N.porTitulo)).filter((r) => serve(r) && !tem(r));
+    const curta = aba || q.trim() || todosLv.length <= LIMITE, lv = curta ? todosLv : [];
     const faz = (r) => { if (fechaAoTocar) N.fecha(() => toca(r)); else toca(r); };
+    const novo = async () => { const nome = q.trim() || await pedeTexto({ titulo: TIPOS[aba].nova }); if (nome) { const r = N.cria(baseDe(aba), { c, title: nome, ...kindDe(aba) }); setQ(''); faz(r); } };
     return html`<${Busca} v=${q} set=${setQ} ph="Buscar pelo nome"/>
       ${ks.length > 1 && html`<div class="rola">${ks.map((k) => html`<${Chip} on=${tp === k} onClick=${() => setTp(tp === k ? '' : k)}>${TIPOS[k].varios}<//>`)}</div>`}
-      ${l.map((r) => { const on = marcado && marcado(r); return html`<button type="button" class="rel" aria-pressed=${marcado ? !!on : null} onClick=${() => faz(r)}><${Ic} n=${icDe(r)}/><span class="cresce">${r.title}<small>${tipoDe(r).um}</small></span>${on && html`<${Ic} n="certo"/>`}</button>`; })}
-      ${!l.length && html`<${Vazio}>${q ? 'Nada com esse nome.' : 'Nada cadastrado aqui ainda.'}<//>`}
-      ${criar && q.trim() && html`<${Bt} ic="mais" k="cheio" onClick=${() => { const r = N.cria(criar === 'criatura' ? 'npc' : criar, { c, title: q.trim(), ...(criar === 'criatura' ? { kind: 'criatura' } : {}) }); setQ(''); faz(r); }}>Criar “${q.trim()}”<//>`}
-      ${!criar && q.trim() && !l.length && html`<p class="sub">Para criar uma ficha com esse nome, escolha um tipo acima.</p>`}`;
+      ${aba && html`<${Bt} ic="mais" onClick=${novo}>${q.trim() ? `${TIPOS[aba].nova}: “${q.trim()}”` : TIPOS[aba].nova}<//>`}
+      ${l.length > 0 && html`<p class="grupo">Na campanha</p>`}
+      ${l.map((r) => { const on = marcado && marcado(r); return html`<button type="button" class="rel" key=${r.id} aria-pressed=${marcado ? !!on : null} onClick=${() => faz(r)}><${Ic} n=${icDe(r)}/><span class="cresce">${r.title}<small>${tipoDe(r).um}</small></span>${on && html`<${Ic} n="certo"/>`}</button>`; })}
+      ${lv.length > 0 && html`<p class="grupo">Do livro</p>`}
+      ${lv.slice(0, LIMITE).map((r) => html`<button type="button" class="rel" key=${r.id} onClick=${() => faz(N.traz(r))}><${Ic} n=${icDe(r)}/><span class="cresce">${r.title}<small>${resumo(r, sistema(N.pega(c).system)) || tipoDe(r).um}</small></span><${Ic} n="mais"/></button>`)}
+      ${lv.length > LIMITE && html`<p class="sub">Mostrando ${LIMITE} de ${lv.length}. Busque pelo nome para achar as outras.</p>`}
+      ${!l.length && !lv.length && html`<${Vazio}>${q ? 'Nada com esse nome.' : 'Nada cadastrado aqui ainda.'}<//>`}
+      ${!curta && html`<p class="sub">Escolha um tipo acima ou busque pelo nome para ver também as fichas do livro.</p>`}`;
   }, { titulo });
 }
 export const abreLigar = (r) => escolhe({
@@ -108,11 +128,12 @@ export const Busca = ({ v, set, ph, foco }) => html`<div class="buscabox"><${Ic}
 export function abreBusca(c, rapida) {
   N.abre(function B() {
     const [q, set] = useState('');
-    const l = N.busca(c, q).slice(0, 60);
+    const l = N.busca(c, q).slice(0, LIMITE), tem = N.presentes(c), lv = N.buscaEm(N.catalogo(c), q).filter((r) => !tem(r)).slice(0, LIMITE);
     return html`<${Busca} v=${q} set=${set} ph="Nome ou etiqueta" foco/>
-      ${l.map((r) => html`<button type="button" class="rel" onClick=${() => (rapida ? espia(r) : N.vai(N.rotaDe(r)))}><${Ic} n=${icDe(r)}/><span class="cresce">${r.title}<small>${r.t === 'rule' ? r.kind : tipoDe(r).um}${r.tags ? `: ${r.tags}` : ''}</small></span></button>`)}
-      ${q.trim() && !l.length && html`<${Vazio}>Nada encontrado para “${q}”.<//>`}
-      ${!q.trim() && html`<p class="sub">Procura em NPCs, criaturas, itens, locais, regras, cenas, encontros e mapas desta campanha.</p>`}`;
+      ${l.map((r) => html`<button type="button" class="rel" onClick=${() => (rapida ? espia(r) : N.vai(N.rotaDe(r)))}><${Ic} n=${icDe(r)}/><span class="cresce">${r.title}<small>${tipoDe(r).um}${r.tags ? `: ${r.tags}` : ''}</small></span></button>`)}
+      ${lv.length > 0 && html`<p class="grupo">Do livro</p>${lv.map((r) => html`<button type="button" class="rel" key=${r.id} onClick=${() => previa(r)}><${Ic} n=${icDe(r)}/><span class="cresce">${r.title}<small>${tipoDe(r).um}</small></span><${Ic} n="livro" t="18"/></button>`)}`}
+      ${q.trim() && !l.length && !lv.length && html`<${Vazio}>Nada encontrado para “${q}”.<//>`}
+      ${!q.trim() && html`<p class="sub">Procura em tudo desta campanha e nas fichas do livro.</p>`}`;
   }, { titulo: 'Buscar na campanha' });
 }
 
@@ -129,7 +150,7 @@ export function PaginaFicha({ c, id, editar }) {
   if (!r || r.c !== c || !CAMPOS[r.t]) return html`<${Topo} titulo="Ficha" volta=${`#/c/${c}`}/><main><${Vazio}>Esta ficha não existe mais.<//></main>`;
   const fav = r.t === 'npc' || r.t === 'rule';
   const base = `#/c/${c}/f/${id}`;
-  return html`<${Topo} titulo=${r.t === 'rule' ? r.kind : tipoDe(r).um} volta=${editar ? base : casaDe(r)}>
+  return html`<${Topo} titulo=${tipoDe(r).um} volta=${editar ? base : casaDe(r)}>
       ${fav && html`<button type="button" class="btic" aria-label=${r.fav ? 'Tirar dos favoritos' : 'Marcar como favorito'} aria-pressed=${r.fav} onClick=${() => N.muda(id, { fav: !r.fav })}><${Estrela} on=${r.fav}/></button>`}
       <${BtIc} n="busca" rot="Buscar na campanha" onClick=${() => abreBusca(c)}/>
       <${BtIc} n="pontos" rot="Mais ações" onClick=${() => menu(r.title, [
@@ -208,7 +229,7 @@ function EdPai({ r }) {
 }
 function EdPart({ r }) {
   const m = (f) => N.muda(r.id, (a) => ({ parts: f(a.parts) }));
-  return html`<${Escolha} rotulo="Local" v=${r.place} set=${(v) => N.muda(r.id, { place: v })} vazio="Sem local definido" ops=${N.lista('place', r.c).sort(N.porTitulo).map((x) => [x.id, x.title])}/>
+  return html`<div class="campo"><span>Local</span><div class="linha"><${Bt} ic="place" onClick=${() => escolhe({ c: r.c, titulo: 'Onde acontece?', tipos: ['place'], fechaAoTocar: true, toca: (x) => N.muda(r.id, { place: x.id }) })}>${(N.pega(r.place) || {}).title || 'Escolher local'}<//>${r.place && html`<${Bt} k="liso" onClick=${() => N.muda(r.id, { place: '' })}>Tirar<//>`}</div></div>
     <div class="rot">Participantes</div>
     ${r.parts.map((p) => { const nome = (N.pega(p.npc) || p).title || p.name; const q = (d) => m((l) => l.map((x) => (x.id === p.id ? { ...x, q: Math.max(1, x.q + d) } : x)));
     return html`<div class="cont" key=${p.id}><span class="cresce">${nome}</span><${Bt} rot=${`Menos ${nome}`} onClick=${() => q(-1)}>−<//><b>${p.q}</b><${Bt} rot=${`Mais ${nome}`} onClick=${() => q(1)}>+<//><${BtIc} n="x" rot=${`Remover ${nome}`} onClick=${() => m((l) => l.filter((x) => x.id !== p.id))}/></div>`; })}
@@ -216,37 +237,66 @@ function EdPart({ r }) {
 }
 
 /* ───────── Listas ───────── */
-const ABAS = ['npc', 'criatura', 'place', 'item', 'rule', 'encounter'];
+const ABAS = ['npc', 'criatura', 'place', 'item', 'ritual', 'poder', 'classe', 'rule', 'encounter'];
+const maius = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+/** Filtros de cada aba, em até dois grupos que se combinam (elemento e círculo, por exemplo). */
+function grupos(r, aba) {
+  const s = r.stats || {}, um = (v) => (v ? [String(v)] : []);
+  if (aba === 'item') return [um(s.tipo), um(s.elemento)];
+  if (aba === 'ritual') return [um(s.elemento), um(s.circulo)];
+  if (aba === 'poder') return [um(s.classe).flatMap((x) => x.split(/, | ou /)).map(maius).filter((x) => x !== s.elemento), um(s.elemento)];
+  if (aba === 'classe') return [[r.kind], um(s.classe)];
+  if (aba === 'rule') return [[r.kind], []];
+  if (aba === 'criatura') return [um(s.elemento), N.etiquetas(r).filter((x) => x === 'pessoa' || x === 'animal' || !r.livro && x !== 'ameaça' && x !== String(s.elemento).toLowerCase()).map(maius)];
+  return [N.etiquetas(r).map(maius), []];
+}
+const memoria = {}; // lembra a visão e os filtros ao voltar de uma ficha
 export function Fichas({ c, aba }) {
-  const tp = ABAS.includes(aba) ? aba : 'npc';
-  const [q, setQ] = useState(''), [fav, setFav] = useState(false), [tag, setTag] = useState(''), [tr, setTr] = useState('');
-  const camp = N.pega(c), sis = sistema(camp.system);
-  const t = tp === 'criatura' ? 'npc' : tp;
-  let l = (q.trim() ? N.busca(c, q, [t]) : N.lista(t, c).sort(N.porTitulo)).filter((r) => icDe(r) === tp);
-  if (t === 'rule' && tr) l = l.filter((r) => r.kind === tr);
-  const tags = [...new Set(l.flatMap(N.etiquetas))].sort((a, b) => a.localeCompare(b, 'pt-BR')).slice(0, 20);
-  const temFav = t === 'npc' || t === 'rule' || t === 'item';
-  const eFav = (r) => (t === 'item' ? r.key : r.fav);
+  const tp = ABAS.includes(aba) ? aba : 'npc', t = baseDe(tp);
+  const camp = N.pega(c), sis = sistema(camp.system), daAba = (r) => icDe(r) === tp;
+  const minhas = N.lista(t, c).filter(daAba), cat = N.DE_LIVRO.includes(t) ? N.catalogo(c).filter(daAba) : [];
+  const m = memoria[c + tp] || { onde: !minhas.length && cat.length ? 'livro' : 'camp', f: ['', ''] };
+  const [est, setEst] = useState(m), [q, setQ] = useState(''), [fav, setFav] = useState(false), [mais, setMais] = useState(LIMITE);
+  const poe = (d) => { memoria[c + tp] = { ...est, ...d }; setEst(memoria[c + tp]); setMais(LIMITE); };
+  const doLivro = est.onde === 'livro', fonte = doLivro ? cat : minhas;
+  const ops = [0, 1].map((i) => [...new Set(fonte.flatMap((r) => grupos(r, tp)[i]))].sort((a, b) => a.localeCompare(b, 'pt-BR')).slice(0, 24));
+  const f = est.f.map((v, i) => (ops[i].includes(v) ? v : ''));
+  const temFav = !doLivro && (t === 'npc' || t === 'rule' || t === 'item'), eFav = (r) => (t === 'item' ? r.key : r.fav);
+  let l = q.trim() ? N.buscaEm(fonte, q) : [...fonte].sort(N.porTitulo);
+  l = l.filter((r) => { const g = grupos(r, tp); return f.every((v, i) => !v || g[i].includes(v)); });
   if (fav && temFav) l = l.filter(eFav);
-  if (tag) l = l.filter((r) => N.etiquetas(r).includes(tag));
-  if (!q.trim()) l = [...l.filter(eFav), ...l.filter((r) => !eFav(r))];
-  const arvore = tp === 'place' && !q.trim() && !tag;
-  const ramo = (pai, n = 0) => (n > 20 ? [] : l.filter((r) => (r.parent && l.some((x) => x.id === r.parent) ? r.parent : '') === pai).map((r) => html`<${Linha} key=${r.id} r=${r} sis=${sis}/>${(() => { const f = ramo(r.id, n + 1); return f.length ? html`<div class="nivel">${f}</div>` : null; })()}`));
-  const troca = (k) => { setFav(false); setTag(''); N.vai(`#/c/${c}/fichas/${k}`, true); };
+  if (!q.trim() && temFav) l = [...l.filter(eFav), ...l.filter((r) => !eFav(r))];
+  const outros = q.trim() && !l.length && !doLivro ? N.buscaEm(cat, q).length : 0;
+  const arvore = tp === 'place' && !doLivro && !q.trim() && !f[0];
+  const ramo = (pai, n = 0) => (n > 20 ? [] : l.filter((r) => (r.parent && l.some((x) => x.id === r.parent) ? r.parent : '') === pai).map((r) => html`<${Linha} key=${r.id} r=${r} sis=${sis}/>${(() => { const g = ramo(r.id, n + 1); return g.length ? html`<div class="nivel">${g}</div>` : null; })()}`));
+  const tem = doLivro ? N.presentes(c) : null;
+  const barra = useRef();
+  useEffect(() => { const b = barra.current, a = b && b.querySelector('.on'); if (a) b.scrollLeft = a.offsetLeft - (b.clientWidth - a.offsetWidth) / 2; }, [tp]);
   return html`<${Topo} titulo="Fichas" sub=${camp.name} volta=${`#/c/${c}`}><${BtIc} n="busca" rot="Buscar na campanha" onClick=${() => abreBusca(c)}/><//>
-    <main><div class="rola" role="group" aria-label="Tipo de ficha">${ABAS.map((k) => html`<${Chip} on=${k === tp} onClick=${() => troca(k)}><${Ic} n=${k} t="18"/>${TIPOS[k].varios}<//>`)}</div>
-      <${Busca} v=${q} set=${setQ} ph=${`Buscar em ${TIPOS[tp].varios.toLowerCase().replace('npcs', 'NPCs')}`}/>
-      <div class="linha"><${Bt} ic="mais" k="forte" onClick=${() => novaFicha(c, tp)}>${TIPOS[tp].nova}<//>${temFav && html`<${Chip} on=${fav} onClick=${() => setFav(!fav)}>${t === 'item' ? 'Só itens-chave' : 'Só favoritos'}<//>`}</div>
-      ${t === 'rule' && html`<div class="rola" style="margin-top:.8rem;margin-bottom:.2rem">${TIPOS_REGRA.filter((k) => N.lista('rule', c).some((r) => r.kind === k)).map((k) => html`<${Chip} on=${tr === k} onClick=${() => { setTr(tr === k ? '' : k); setTag(''); }}>${VARIOS_REGRA[k]}<//>`)}</div>`}
-      ${tags.length > 0 && html`<div class="rola" style="margin-top:.8rem;margin-bottom:.2rem">${tags.map((x) => html`<${Chip} on=${tag === x} onClick=${() => setTag(tag === x ? '' : x)}>#${x}<//>`)}</div>`}
-      <div style="margin-top:.6rem">${arvore ? ramo('') : l.map((r) => html`<${Linha} key=${r.id} r=${r} sis=${sis}/>`)}</div>
-      ${!l.length && html`<${Vazio}>${q || fav || tag ? 'Nada com esse filtro.' : `Nenhuma ficha de ${TIPOS[tp].um === 'NPC' ? 'NPC' : TIPOS[tp].um.toLowerCase()} ainda.`}<//>`}
+    <main><div class="rola" ref=${barra} role="group" aria-label="Tipo de ficha">${ABAS.map((k) => html`<${Chip} on=${k === tp} onClick=${() => N.vai(`#/c/${c}/fichas/${k}`, true)}><${Ic} n=${k} t="18"/>${TIPOS[k].varios}<//>`)}</div>
+      ${N.DE_LIVRO.includes(t) && html`<div class="visao" role="group" aria-label="De onde vêm as fichas"><button type="button" aria-pressed=${!doLivro} class=${doLivro ? '' : 'on'} onClick=${() => poe({ onde: 'camp' })}>Na campanha <small>${minhas.length}</small></button><button type="button" aria-pressed=${doLivro} class=${doLivro ? 'on' : ''} onClick=${() => poe({ onde: 'livro' })}>Do livro <small>${cat.length}</small></button></div>`}
+      <${Busca} v=${q} set=${(v) => { setQ(v); setMais(LIMITE); }} ph=${`Buscar em ${TIPOS[tp].varios.toLowerCase().replace('npcs', 'NPCs')}`}/>
+      <div class="linha"><${Bt} ic="mais" k=${doLivro ? '' : 'forte'} onClick=${() => novaFicha(c, tp)}>${TIPOS[tp].nova}<//>${temFav && minhas.length > 0 && html`<${Chip} on=${fav} onClick=${() => setFav(!fav)}>${t === 'item' ? 'Só itens-chave' : 'Só favoritos'}<//>`}</div>
+      ${ops[0].length + ops[1].length > 1 && html`<div class="rola" style="margin-top:.8rem;margin-bottom:.2rem" role="group" aria-label="Filtros">${ops.map((g, i) => html`${i === 1 && ops[0].length > 0 && g.length > 0 && html`<i class="sep"></i>`}${g.map((x) => html`<${Chip} on=${f[i] === x} onClick=${() => poe({ f: f.map((v, j) => (j === i ? (v === x ? '' : x) : v)) })}>${x}<//>`)}`)}</div>`}
+      <div style="margin-top:.6rem">${arvore ? ramo('') : l.slice(0, doLivro ? mais : undefined).map((r) => (doLivro ? html`<${LinhaLivro} key=${r.id} r=${r} sis=${sis} ja=${tem(r)}/>` : html`<${Linha} key=${r.id} r=${r} sis=${sis}/>`))}</div>
+      ${doLivro && l.length > mais && html`<div style="margin-top:.8rem"><${Bt} k="cheio" onClick=${() => setMais(mais + 100)}>Mostrar mais (${l.length - mais})<//></div>`}
+      ${outros > 0 && html`<div class="aviso" style="margin-top:.8rem"><p>Não está na campanha, mas há ${N.plural(outros, 'ficha', 'fichas')} no livro.</p><${Bt} onClick=${() => poe({ onde: 'livro', f: ['', ''] })}>Ver no livro<//></div>`}
+      ${!l.length && !outros && (doLivro && !cat.length ? html`<${SemLivro} c=${c} nome=${sis.name} aba=${tp}/>` : html`<${Vazio}>${q || fav || f[0] || f[1] ? 'Nada com esse filtro.' : cat.length ? 'Nada na campanha ainda. Escolha em “Do livro” ou crie um do zero.' : 'Nada na campanha ainda.'}<//>`)}
     </main><${Abas} c=${c} atual="fichas"/>`;
+}
+function SemLivro({ c, nome, aba }) {
+  const tem = N.livrosDe(N.pega(c).system).length > 0;
+  return tem ? html`<${Vazio}>Os livros de ${nome} neste aparelho não trazem ${TIPOS[aba].varios.toLowerCase().replace('npcs', 'NPCs')}.<//>`
+    : html`<div class="aviso" style="margin-top:.8rem"><p>Nenhum livro de ${nome} neste aparelho. Importe o arquivo do livro uma vez e as fichas aparecem aqui em todas as campanhas desse sistema.</p><${Bt} onClick=${() => importa()}>Importar livro<//></div>`;
+}
+function LinhaLivro({ r, sis, ja }) {
+  return html`<div class="reg"><button type="button" onClick=${() => previa(r)}><span class="semimg"><${Ic} n=${icDe(r)}/></span><span class="t"><strong>${r.title}</strong><small>${resumo(r, sis)}</small></span></button>
+    ${ja ? html`<${BtIc} n="certo" k="on" rot=${`${r.title} já está na campanha. Abrir`} onClick=${() => N.vai(N.rotaDe(ja))}/>` : html`<${BtIc} n="mais" rot=${`Usar ${r.title} na campanha`} onClick=${() => poeNaCampanha(r)}/>`}</div>`;
 }
 function resumo(r, sis) {
   if (r.t === 'npc') { const a = sis.linha.map((k) => { const f = sis.npc.find((x) => x.k === k); return f && temValor(r.stats[k]) ? `${f.l} ${r.stats[k]}` : ''; }).filter(Boolean); return a.join(', ') || r.description; }
-  if (r.t === 'item') return [r.stats.tipo, r.holder && `com ${nomeDono(r.holder)}`].filter(Boolean).join(', ') || r.description;
-  if (r.t === 'rule') return [r.kind !== 'Regra' && [r.kind, r.stats.elemento, r.stats.circulo || r.stats.classe].filter(Boolean).join(' '), r.summary || r.ref].filter(Boolean).join(': ');
+  if (r.t === 'item') return [r.stats.tipo, r.stats.cat && `cat. ${r.stats.cat}`, r.stats.dano, r.holder && `com ${nomeDono(r.holder)}`, r.livro && !r.stats.dano && r.effect].filter(Boolean).join(', ') || r.description;
+  if (r.t === 'rule') return [r.kind !== 'Regra' && (r.kind === 'Ritual' ? [r.stats.elemento, r.stats.circulo].filter(Boolean).join(' ') : [r.kind !== 'Poder' && r.kind, r.stats.classe].filter(Boolean).join(', ')), r.summary || r.ref].filter(Boolean).join(': ');
   if (r.t === 'encounter') return r.parts.map((p) => `${p.q}× ${(N.pega(p.npc) || p).title || p.name}`).join(', ') || r.objective;
   return r.description || '';
 }

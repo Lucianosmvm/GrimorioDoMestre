@@ -41,7 +41,6 @@ export const menuCampanha = (c) => menu(c.name, [
   ['lapis', 'Editar campanha', () => N.vai(`#/c/${c.id}/editar`)],
   ['copia', 'Duplicar', async () => { await A.duplicaCampanha(c.id); N.avisar('Campanha duplicada.'); }],
   ['baixa', 'Resumo em PDF', () => opcoesPdf(c.id)],
-  ['fichas', 'Importar pacote de fichas', () => importa(c.id)],
   ['envia', 'Exportar em JSON', async () => entrega(await A.exportaCampanha(c.id), `${nomeArq(c.name)}.json`, 'Leva a campanha inteira, com ligações, mapas e imagens.')],
   ['fichas', c.archived ? 'Tirar do arquivo' : 'Arquivar', () => { N.muda(c.id, { archived: !c.archived }); N.avisar(c.archived ? 'Campanha de volta à lista.' : 'Campanha arquivada.'); }],
   ['lixo', 'Excluir campanha', async () => {
@@ -56,7 +55,13 @@ export function NovaCampanha() {
     <div class="rot">Sistema de jogo</div><div class="chips">${sistemas().map((x) => html`<${Chip} on=${x.id === sis} onClick=${() => setSis(x.id)}>${x.name}<//>`)}</div>
     <div style="margin:.8rem 0"><${Bt} ic="mais" k="liso" onClick=${async () => { const n = await pedeTexto({ titulo: 'Novo sistema', rotulo: 'Nome do sistema' }); if (n) N.vai(`#/sistema/${novoSistema(n).id}`); }}>Criar sistema personalizado<//></div>
     <p class="aviso"><strong>${s.name}.</strong> As fichas terão: ${[...s.npc.slice(0, 8), ...s.item.slice(0, 3)].map((f) => f.l.split(' (')[0]).join(', ')}${s.npc.length > 8 ? ' e outros campos' : ''}.</p>
+    <${LivrosDoSistema} id=${sis}/>
     <button class="bt forte cheio" disabled=${!nome.trim()}>Criar campanha</button></form></main>`;
+}
+function LivrosDoSistema({ id }) {
+  const l = N.livrosDe(id);
+  return l.length ? html`<p class="sub" style="margin:0 0 1rem">Livros prontos para usar: ${l.map((p) => `${p.name} (${p.records.length} fichas)`).join(', ')}.</p>`
+    : html`<p class="sub" style="margin:0 0 1rem">Nenhum livro desse sistema neste aparelho. Dá para importar depois, em Ajustes.</p>`;
 }
 export function EditaCampanha({ c }) {
   const r = N.pega(c), set = (k) => (v) => N.muda(c, { [k]: v });
@@ -85,7 +90,7 @@ export function PainelCampanha({ c }) {
   const live = r.live && N.pega(r.live.s), ses = N.lista('session', c).sort(N.porOrdem), ult = [...ses].reverse().find((s) => s.done && (s.summary || s.pending));
   const prep = N.lista('scene', c).filter((x) => x.status === 'preparada' || x.status === 'rascunho').sort((a, b) => ses.findIndex((s) => s.id === a.session) - ses.findIndex((s) => s.id === b.session) || a.order - b.order).slice(0, 4);
   const favs = N.lista('npc', c).filter((x) => x.fav).sort(N.porTitulo);
-  const T = [['npc', 'fichas/npc', conta('npc', 'npc')], ['criatura', 'fichas/criatura', conta('npc', 'criatura')], ['place', 'fichas/place', conta('place')], ['item', 'fichas/item', conta('item')], ['rule', 'fichas/rule', conta('rule')], ['encounter', 'fichas/encounter', conta('encounter')], ['scene', 'historia', conta('scene')], ['map', 'mapas', conta('map')]];
+  const T = [['npc', 'fichas/npc', conta('npc', 'npc')], ['criatura', 'fichas/criatura', conta('npc', 'criatura')], ['place', 'fichas/place', conta('place')], ['item', 'fichas/item', conta('item')], ...['ritual', 'poder', 'classe', 'rule'].map((k) => [k, `fichas/${k}`, N.lista('rule', c).filter((x) => icDe(x) === k).length]), ['encounter', 'fichas/encounter', conta('encounter')], ['scene', 'historia', conta('scene')], ['map', 'mapas', conta('map')]];
   return html`<${Topo} titulo=${sistema(r.system).name} volta="#/campanhas"><${BtIc} n="busca" rot="Buscar na campanha" onClick=${() => abreBusca(c)}/><${BtIc} n="pontos" rot="Mais ações" onClick=${() => menuCampanha(r)}/><//>
     <main>${r.img && html`<${Foto} id=${r.img} k="capa-g"/>`}<h1>${r.name}</h1>${r.desc && html`<p class="txt sub">${r.desc}</p>`}
       <div style="margin:1.2rem 0"><${Bt} k="forte cheio" ic="sessao" onClick=${() => N.vai(`#/c/${c}/sessao`)}>${live ? `Voltar para ${live.title}` : 'Conduzir sessão'}<//></div>
@@ -99,7 +104,7 @@ export function PainelCampanha({ c }) {
 }
 
 /* ───────── Sistemas personalizados ───────── */
-const novoSistema = (name, base) => N.cria('system', base ? { name, desc: base.tag || '', res: base.res.map((x) => ({ ...x })), npcF: base.npc.map((x) => ({ ...x })), itemF: base.item.map((x) => ({ ...x })), conds: [...base.conds] }
+const novoSistema = (name, base) => N.cria('system', base ? { name, base: base.proprio ? base.base || '' : base.id, desc: base.tag || '', res: base.res.map((x) => ({ ...x })), npcF: base.npc.map((x) => ({ ...x })), itemF: base.item.map((x) => ({ ...x })), conds: [...base.conds] }
   : { name, res: [{ k: 'pv', l: 'Vida' }], npcF: [{ k: 'defesa', l: 'Defesa', t: 'text' }, { k: 'ataques', l: 'Ataques', t: 'long' }], itemF: [{ k: 'tipo', l: 'Tipo', t: 'text' }], conds: ['Caído', 'Atordoado', 'Inconsciente'] });
 export function Sistemas() {
   const l = N.lista('system').sort(N.porTitulo);
@@ -129,9 +134,9 @@ export function EditaSistema({ id }) {
 }
 function CampoConds({ s }) { const [t, set] = useState(s.conds.join(', ')); return html`<${Campo} longo rotulo="Sugeridas durante o combate" ph="Separe por vírgula" v=${t} set=${(v) => { set(v); N.muda(s.id, { conds: [...new Set(v.split(',').map((x) => x.trim()).filter(Boolean))] }); }}/>`; }
 
-export const importa = (alvo) => escolheArquivo('.json,application/json,text/plain', async (arq) => {
+export const importa = () => escolheArquivo('.json,application/json,text/plain', async (arq) => {
     let d; try { d = A.confere(await arq.text()); } catch (e) { N.abre(() => html`<p>${e.message}</p><p class="sub">Seus dados não foram alterados.</p><div class="linha fim"><${Bt} k="forte" onClick=${() => N.fecha()}>Entendi<//></div>`, { titulo: 'Não deu para importar' }); return; }
-    if (d.kind === 'fichas') { importaFichas(d, alvo); return; }
+    if (d.kind === 'livros') { importaLivros(d); return; }
     const camps = d.regs.filter((r) => r.t === 'campaign'), sis = d.regs.filter((r) => r.t === 'system');
     const juntar = () => N.fecha(async () => { try { await A.junta(d); N.avisar('Importado.'); if (camps.length) N.vai('#/campanhas'); } catch { N.avisar('Não foi possível gravar. Seus dados não foram alterados.'); } });
     N.abre(() => html`<p>${camps.length ? `O arquivo tem ${N.plural(camps.length, 'campanha', 'campanhas')}: ${camps.map((x) => x.name).join(', ')}.` : `O arquivo tem o sistema ${sis.map((x) => x.name).join(', ')}.`}</p>
@@ -139,14 +144,11 @@ export const importa = (alvo) => escolheArquivo('.json,application/json,text/pla
       <div class="menu"><button type="button" onClick=${juntar}><${Ic} n="mais"/><span>Juntar ao que já tenho<small style="display:block">O que for repetido entra como cópia</small></span></button>
       ${d.kind === 'backup' && html`<button type="button" class="perigo" onClick=${() => N.fecha(async () => { if (await pergunta({ titulo: 'Substituir tudo?', texto: 'Tudo o que está neste aparelho será apagado e trocado pelo conteúdo do backup.', ok: 'Substituir tudo', perigo: true })) { try { await N.substituiTudo(d.regs, d.imgs); N.avisar('Backup restaurado.'); N.vai('#/campanhas'); } catch { N.avisar('Não foi possível gravar. Seus dados não foram alterados.'); } } })}><${Ic} n="refaz"/>Substituir tudo pelo backup</button>`}</div>`, { titulo: 'Importar' });
   });
-function importaFichas(d, alvo) {
-  const camps = N.lista('campaign').filter((c) => !c.archived).sort((a, b) => (b.system === d.sistema) - (a.system === d.sistema) || b.opened - a.opened);
-  const n = (t, k) => d.regs.filter((r) => r.t === t && (!k || r.kind === k)).length;
-  const poe = (c) => N.fecha(async () => { try { const q = await A.juntaFichas(d, c.id); N.avisar(q ? `${N.plural(q, 'ficha adicionada', 'fichas adicionadas')} em ${c.name}.` : 'Esta campanha já tem todas essas fichas.'); N.vai(`#/c/${c.id}/fichas/rule`); } catch { N.avisar('Não foi possível gravar. Seus dados não foram alterados.'); } });
-  const l = alvo ? camps.filter((c) => c.id === alvo) : camps;
-  N.abre(() => html`<p><strong>${d.nome}</strong>: ${[[n('item'), 'itens'], [n('npc'), 'criaturas e NPCs'], [n('rule', 'Ritual'), 'rituais'], [n('rule', 'Poder'), 'poderes'], [n('rule', 'Origem'), 'origens'], [n('rule', 'Trilha') + n('rule', 'Classe'), 'classes e trilhas'], [n('rule', 'Regra'), 'regras'], [n('place'), 'locais']].filter((x) => x[0]).map((x) => x.join(' ')).join(', ')}.</p>
-    <p class="sub">Em qual campanha? Fichas que ela já tem não são repetidas.</p><div class="menu">${l.map((c) => html`<button type="button" onClick=${() => poe(c)}><${Ic} n="mais"/><span>${c.name}<small style="display:block">${sistema(c.system).name}${d.sistema && c.system !== d.sistema ? ': sistema diferente, alguns campos podem não aparecer' : ''}</small></span></button>`)}</div>
-    ${!l.length && html`<${Vazio}>Crie uma campanha antes de importar.<//>`}`, { titulo: 'Importar fichas' });
+async function importaLivros(d) {
+  try { await N.gravaVarios(d.regs); } catch { N.avisar('Não foi possível gravar. Seus dados não foram alterados.'); return; }
+  const n = d.regs.reduce((a, p) => a + p.records.length, 0), velhas = A.sobras();
+  if (velhas.length && await pergunta({ titulo: 'Tirar cópias repetidas?', texto: `${N.plural(velhas.length, 'ficha', 'fichas')} do livro ${velhas.length === 1 ? 'está copiada' : 'estão copiadas'} nas suas campanhas sem uso. Agora elas ficam no catálogo, e você traz só as que quiser. As que você editou, favoritou ou ligou a algo continuam.`, ok: 'Tirar cópias' })) N.apagaVarios(velhas);
+  N.abre(() => html`${d.regs.map((p) => html`<p><strong>${p.name}</strong>: ${p.records.length} fichas de ${sistema(p.system).name}.</p>`)}<p class="sub">${n} fichas prontas para escolher em todas as campanhas desse sistema. Abra Fichas e toque em “Do livro”.</p><div class="linha fim"><${Bt} k="forte" onClick=${() => N.fecha()}>Entendi<//></div>`, { titulo: 'Livro importado' });
 }
 
 /* ───────── Ajustes ───────── */
@@ -156,6 +158,9 @@ export function Ajustes() {
   return html`<${Topo} titulo="Ajustes e backup" volta="#/campanhas"/><main class="solta">
     <h2 style="margin-top:0">Backup</h2><p class="sub" style="margin:0 0 .8rem">Tudo fica só neste aparelho. Se você limpar os dados do navegador, as campanhas somem; o backup é a sua garantia. ${ult ? `Último: ${new Date(ult).toLocaleDateString('pt-BR')}.` : 'Você ainda não fez nenhum.'}</p>
     <div class="linha"><${Bt} k="forte" ic="baixa" onClick=${fazBackup}>Fazer backup<//><${Bt} onClick=${() => importa()}>Importar arquivo<//></div>
+    <h2>Livros</h2><p class="sub" style="margin:0 0 .4rem">As fichas de um livro aparecem em “Do livro” nas campanhas do sistema dele.</p>
+    ${N.lista('pack').sort(N.porTitulo).map((k) => html`<div class="reg" key=${k.id}><div class="t" style="padding:.6rem 0"><strong>${k.name}</strong><small>${sistema(k.system).name}, ${k.records.length} fichas</small></div><${BtIc} n="lixo" rot=${`Tirar ${k.name}`} onClick=${async () => { if (await pergunta({ titulo: `Tirar “${k.name}”?`, texto: 'O catálogo sai deste aparelho. As fichas que você já levou para as campanhas continuam.', ok: 'Tirar livro', perigo: true })) N.exclui(k.id); }}/></div>`)}
+    <div style="margin-top:.8rem"><${Bt} ic="livro" onClick=${() => importa()}>Importar livro<//></div>
     <h2>Aparência</h2><div class="rot">Tema</div><div class="chips" style="margin-bottom:1rem">${[['escuro', 'Escuro'], ['claro', 'Claro'], ['auto', 'Igual ao celular']].map(([k, l]) => html`<${Chip} on=${tema === k} onClick=${() => p('tema', k)}>${l}<//>`)}</div>
     <div class="rot">Tamanho do texto</div><div class="chips">${[['90', 'Menor'], ['100', 'Normal'], ['115', 'Maior'], ['130', 'Bem maior']].map(([k, l]) => html`<${Chip} on=${fonte === k} onClick=${() => p('fonte', k)}>${l}<//>`)}</div>
     <h2>Sistemas de jogo</h2><${Bt} onClick=${() => N.vai('#/sistemas')}>Sistemas personalizados<//>

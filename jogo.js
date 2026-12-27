@@ -3,7 +3,7 @@ import { html, useState } from './preact.js';
 import * as N from './core.js';
 import { sistema, temValor } from './systems.js';
 import { Ic, icDe, TIPOS, tipoDe, Bt, BtIc, Ir, Chip, Vazio, Topo, Abas, Campo, Escolha, menu, pergunta, pedeTexto, Ordena, reordena, entrega, nomeArq, useTelaAcesa, Estrela } from './ui.js';
-import { espia, novaFicha, abreBusca, Pistas, nomeStatus, STATUS, confirmaExclui, abreLigar } from './fichas.js';
+import { espia, escolhe, novaFicha, abreBusca, Pistas, nomeStatus, STATUS, confirmaExclui, abreLigar } from './fichas.js';
 import { apresentar, Miniatura } from './mapa.js';
 import { pdfResumo } from './arquivos.js';
 
@@ -104,7 +104,7 @@ function CenaJogo({ r, c, trocar }) {
   const rel = N.relacoes(r.id), locais = rel.filter((x) => x.r.t === 'place').map((x) => x.r);
   const mapas = [...new Map([...rel.filter((x) => x.r.t === 'map').map((x) => x.r), ...locais.flatMap((l) => N.ligadosDo(l.id, 'map'))].map((m) => [m.id, m])).values()];
   const enc = rel.filter((x) => x.r.t === 'encounter').map((x) => x.r), fichas = rel.filter((x) => ['npc', 'place', 'item', 'rule', 'scene'].includes(x.r.t)).map((x) => x.r);
-  const ordem = ['npc', 'criatura', 'place', 'item', 'rule', 'scene'];
+  const ordem = ['npc', 'criatura', 'place', 'item', 'ritual', 'poder', 'classe', 'rule', 'scene'];
   return html`
     <div><button type="button" onClick=${trocar} style="text-align:left;display:flex;gap:.5rem;align-items:center;width:100%"><h1 class="cresce">${r.title}</h1><${Ic} n="baixo"/></button><p class="sub">${[r.kind, nomeStatus(r.status).toLowerCase()].filter(Boolean).join(', ')}</p></div>
     ${enc.map((e) => html`<${Bt} k="forte cheio" ic="encounter" onClick=${() => N.vai(`#/c/${c}/combate/${e.id}`)}>${e.combat ? 'Continuar' : 'Iniciar'}: ${e.title}<//>`)}
@@ -152,9 +152,10 @@ export function Combate({ c, id }) {
   const mp = (pid, f) => m((k) => ({ ...k, list: k.list.map((p) => (p.id === pid ? f(p) : p)) }));
   const topo = html`<${Topo} titulo=${cb && cb.on ? `Rodada ${cb.round}` : 'Combate'} sub=${e.title} volta=${volta}><${BtIc} n="busca" rot="Buscar na campanha" onClick=${() => abreBusca(c, true)}/>${cb && html`<${BtIc} n="pontos" rot="Mais ações" onClick=${() => menu(e.title, [['mais', 'Adicionar participante', () => adiciona()], cb.on && ['ajustes', 'Corrigir iniciativas', () => m((k) => ({ ...k, on: false }))], ['lixo', 'Descartar combate', async () => { if (await pergunta({ titulo: 'Descartar o combate?', texto: 'Iniciativas, PV e condições deste combate serão apagados, sem registrar resultado.', ok: 'Descartar', perigo: true })) N.muda(id, { combat: null }); }, true]])}/>`}<//>`;
   const adiciona = () => N.abre(function A() {
-    const [nome, setNome] = useState(''), [ini, setIni] = useState(''), [pv, setPv] = useState(''), npcs = N.lista('npc', c).sort(N.porTitulo);
+    const [nome, setNome] = useState(''), [ini, setIni] = useState(''), [pv, setPv] = useState(''), npcs = N.lista('npc', c).sort((a, b) => b.fav - a.fav || N.porTitulo(a, b)).slice(0, 12);
     const poe = (p) => N.fecha(() => m((k) => { const usados = new Set(k.list.map((x) => x.name)); let nm = p.name, i = 2; while (usados.has(nm)) nm = `${p.name} ${i++}`; return { ...k, list: [...k.list, { ...p, name: nm, init: ini }] }; }));
     return html`<${Campo} num rotulo="Iniciativa" v=${ini} set=${setIni}/>${npcs.length > 0 && html`<div class="rot">Da campanha</div><div class="chips" style="margin-bottom:1rem">${npcs.map((n) => html`<${Chip} onClick=${() => poe(lutador(n, n.title, sis))}>${n.title}<//>`)}</div>`}
+      <div style="margin-bottom:1.1rem"><${Bt} ic="livro" onClick=${() => escolhe({ c, titulo: 'Quem entra no combate?', tipos: ['npc'], fechaAoTocar: true, toca: (x) => poe(lutador(x, x.title, sis)) })}>Escolher na lista ou no livro<//></div>
       <${Campo} rotulo="Ou improvisar: nome" v=${nome} set=${setNome}/><${Campo} num rotulo=${sis.res[0].l} v=${pv} set=${setPv}/>
       <div class="linha fim"><${Bt} disabled=${!nome.trim()} k="forte" onClick=${() => poe({ ...lutador(null, nome.trim(), sis), res: { [vital]: [Number(pv) || 1, Number(pv) || 1] } })}>Adicionar<//></div>`;
   }, { titulo: 'Adicionar participante' });

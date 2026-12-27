@@ -21,20 +21,23 @@ export function confere(texto) {
   try { j = JSON.parse(texto); } catch { throw new Error('O arquivo não é um JSON válido. Ele pode ter sido cortado ou editado.'); }
   if (!j || typeof j !== 'object') throw new Error('O arquivo não é um backup do Grimório do Mestre.');
   if (j.app === undefined && j.version === 1 && Array.isArray(j.campaigns)) return { kind: 'backup', antigo: true, regs: deV1(j), imgs: [] };
+  if (j.app === APP && (j.kind === 'livros' || j.kind === 'fichas') && !(j.version > VERSAO)) {
+    const ps = j.kind === 'fichas' ? [{ id: 'livro-' + (j.name === 'Sobrevivendo ao Horror' ? 'sah' : N.semAcento(j.name).replace(/[^a-z0-9]+/g, '-')), name: j.name, system: j.system, records: j.records }] : j.packs;
+    const bom = (p) => p && typeof p.id === 'string' && p.id.startsWith('livro-') && typeof p.name === 'string' && typeof p.system === 'string' && Array.isArray(p.records) && p.records.length
+      && p.records.every((r) => r && typeof r.id === 'string' && typeof r.title === 'string' && N.DE_LIVRO.includes(r.t)) && new Set(p.records.map((r) => r.id)).size === p.records.length;
+    if (!Array.isArray(ps) || !ps.length || !ps.every(bom)) throw new Error('O arquivo do livro está danificado ou incompleto.');
+    return { kind: 'livros', regs: ps.map((p) => N.normaliza({ id: p.id, t: 'pack', u: Date.now(), name: p.name, system: p.system, records: p.records })), imgs: [] };
+  }
   if (j.app !== APP || !Array.isArray(j.records)) throw new Error('O arquivo não é um backup do Grimório do Mestre.');
   if (typeof j.version !== 'number' || j.version > VERSAO) throw new Error('O arquivo foi criado por uma versão mais nova do app. Atualize o app e tente de novo.');
-  if (j.version < VERSAO || !['backup', 'campanha', 'sistema', 'fichas'].includes(j.kind)) throw new Error('A versão deste arquivo não é compatível com o app.');
+  if (j.version < VERSAO || !['backup', 'campanha', 'sistema'].includes(j.kind)) throw new Error('A versão deste arquivo não é compatível com o app.');
   const ids = new Set(), tipos = new Map();
   for (const r of j.records) {
     if (!r || typeof r !== 'object' || typeof r.id !== 'string' || !r.id || !N.TIPOS_REG.includes(r.t)) throw new Error('O arquivo está danificado: há um registro que o app não reconhece.');
     if (ids.has(r.id)) throw new Error('O arquivo está danificado: há registros repetidos.');
     ids.add(r.id); tipos.set(r.id, r.t);
   }
-  if (j.kind === 'fichas') {
-    if (j.records.some((r) => !['npc', 'item', 'rule', 'place'].includes(r.t))) throw new Error('O arquivo está danificado: um pacote de fichas só pode ter NPCs, criaturas, itens, locais e regras.');
-    return { kind: 'fichas', nome: String(j.name || 'Pacote de fichas'), sistema: String(j.system || ''), regs: j.records.map(N.normaliza), imgs: [] };
-  }
-  for (const r of j.records) if (r.t !== 'system' && r.t !== 'campaign' && tipos.get(r.c) !== 'campaign') throw new Error('O arquivo está danificado: há fichas sem campanha.');
+  for (const r of j.records) if (r.t !== 'system' && r.t !== 'campaign' && r.t !== 'pack' && tipos.get(r.c) !== 'campaign') throw new Error('O arquivo está danificado: há fichas sem campanha.');
   const imgs = (Array.isArray(j.images) ? j.images : []).filter((i) => i && typeof i.id === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(i.data)).map(({ id, data }) => ({ id, data }));
   const regs = j.records.map(N.normaliza).filter((r) => r.t !== 'link' || (ids.has(r.a) && ids.has(r.b)));
   return { kind: j.kind, regs, imgs };
@@ -47,22 +50,26 @@ export function renova(regs, imgs) {
 }
 /** Junta ao que já existe. O que tiver o mesmo id entra como cópia. */
 export async function junta({ regs, imgs }) {
-  let sistemas = regs.filter((r) => r.t === 'system'), resto = regs.filter((r) => r.t !== 'system');
+  let sistemas = regs.filter((r) => r.t === 'system'), resto = regs.filter((r) => r.t !== 'system' && r.t !== 'pack');
+  const livros = regs.filter((r) => r.t === 'pack' && !N.pega(r.id));
   if (resto.length) sistemas = sistemas.filter((s) => !N.pega(s.id)); // campanha reaproveita o sistema que já está no aparelho
   const repete = [...sistemas, ...resto].some((r) => N.pega(r.id));
   let p = { regs: [...sistemas, ...resto], imgs };
   if (repete) { p = renova(p.regs, imgs); p.regs = p.regs.map((r) => (r.t === 'campaign' || (r.t === 'system' && !resto.length) ? { ...r, name: r.name + ' (cópia)' } : r)); }
-  await N.gravaVarios(p.regs, p.imgs);
+  await N.gravaVarios([...p.regs, ...livros], p.imgs);
   return p.regs;
 }
-/** Coloca um pacote de fichas numa campanha. O que já está lá (mesmo tipo e nome) é pulado. */
-const chave = (r) => [r.t, r.kind || '', N.semAcento(r.title)].join('|');
-export async function juntaFichas(d, c) {
-  const tem = new Set(N.todos().filter((r) => r.c === c).map(chave));
-  const novas = d.regs.filter((r) => !tem.has(chave(r)));
-  const p = renova(novas, []);
-  await N.gravaVarios(p.regs.map((r) => ({ ...r, c, u: Date.now() })));
-  return novas.length;
+/** Cópias iguais às do livro que ninguém usou: sobra do tempo em que o pacote entrava inteiro na campanha. */
+export function sobras() {
+  const out = [], igual = (a, b) => ['summary', 'effect', 'description', 'secrets', 'personality'].every((k) => (a[k] || '') === (b[k] || '')) && JSON.stringify(a.stats) === JSON.stringify(b.stats);
+  for (const camp of N.lista('campaign')) {
+    const livro = new Map(N.catalogo(camp.id).map((r) => [N.chave(r), r]));
+    for (const r of N.todos()) {
+      if (r.c !== camp.id || r.cat || r.fav || r.key || r.holder || r.img || !livro.has(N.chave(r))) continue;
+      if (igual(r, livro.get(N.chave(r))) && !N.relacoes(r.id).length) out.push(r.id);
+    }
+  }
+  return out;
 }
 export async function duplicaCampanha(c) {
   const regs = regsDaCampanha(c).filter((r) => r.t !== 'system'), imgs = [];
@@ -140,7 +147,7 @@ export function pdfResumo(c, sid, segredos) {
   const av = cenas(''); if (av.length) { T('Cenas avulsas', 2); av.forEach(cena); }
   // fichas de consulta que não foram usadas em lugar nenhum ficam de fora do resumo
   const usada = (r) => r.fav || r.holder || !/^Referência: /.test(r.notes || '') || N.relacoes(r.id).length > 0;
-  if (segredos) for (const [tit, l0] of [['Locais', N.lista('place', c)], ['NPCs', N.lista('npc', c).filter((x) => x.kind === 'npc')], ['Criaturas', N.lista('npc', c).filter((x) => x.kind === 'criatura')], ['Itens', N.lista('item', c)], ['Encontros', N.lista('encounter', c)], ['Regras rápidas', N.lista('rule', c).filter((r) => r.summary && (r.fav || !r.ref || N.relacoes(r.id).length))]]) {
+  if (segredos) for (const [tit, l0] of [['Locais', N.lista('place', c)], ['NPCs', N.lista('npc', c).filter((x) => x.kind === 'npc')], ['Criaturas', N.lista('npc', c).filter((x) => x.kind === 'criatura')], ['Itens', N.lista('item', c)], ['Encontros', N.lista('encounter', c)], ['Regras, rituais e habilidades', N.lista('rule', c).filter((r) => r.summary && (r.fav || !r.ref || N.relacoes(r.id).length))]]) {
     const l = l0.filter(usada);
     if (!l.length) continue;
     T(tit, 2);

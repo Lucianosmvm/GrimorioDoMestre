@@ -11,7 +11,7 @@ App do mestre de RPG para usar no celular: campanhas, história, fichas, mapas, 
 
 No celular, abra esse endereço e adicione à tela inicial: no Android, pelo menu do Chrome; no iPhone, em Compartilhar no Safari.
 
-**Não envie para o repositório** o seu backup nem o pacote de fichas do livro: tudo que está lá fica público.
+**Não envie para o repositório** o seu backup nem o arquivo dos livros: tudo que está lá fica público.
 
 ## Cuidar dos dados
 

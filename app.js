@@ -46,7 +46,7 @@ function App() { N.useBanco(); return html`<${Tela}/><${Paineis}/>`; }
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     const tinha = !!navigator.serviceWorker.controller;
-    const oferece = (w) => N.avisar('Há uma versão nova do app.', ['Atualizar', () => w.postMessage('troca')]);
+    const oferece = (w) => N.avisar('Há uma versão nova do app.', ['Atualizar', () => w.postMessage('troca')], 60000);
     navigator.serviceWorker.register('sw.js').then((r) => {
       if (r.waiting && tinha) oferece(r.waiting);
       r.addEventListener('updatefound', () => { const w = r.installing; w.addEventListener('statechange', () => { if (w.state === 'installed' && tinha) oferece(w); }); });

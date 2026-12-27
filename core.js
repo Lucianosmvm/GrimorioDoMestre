@@ -17,7 +17,8 @@ export const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 /* ───────── Tipos de registro ─────────
    Todo registro tem: id, t (tipo), c (campanha), u (última alteração).        */
 const VAZIOS = {
-  system: { name: '', desc: '', res: [], npcF: [], itemF: [], conds: [] },
+  pack: { name: '', system: '', records: [] },
+  system: { name: '', desc: '', base: '', res: [], npcF: [], itemF: [], conds: [] },
   campaign: { name: '', img: '', system: 'ordem', desc: '', status: 'preparacao', players: [], next: '', archived: false, live: null, opened: 0 },
   chapter: { title: '', order: 0, notes: '' },
   session: { title: '', order: 0, chapter: '', date: '', summary: '', pending: '', log: [], done: false },
@@ -31,6 +32,7 @@ const VAZIOS = {
   link: { a: '', b: '' },
 };
 export const TIPOS_REG = Object.keys(VAZIOS);
+export const DE_LIVRO = ['npc', 'item', 'rule', 'place'];
 const NULAVEL = { live: 1, holder: 1, combat: 1 };
 
 /** Completa campos que faltam e descarta valores de tipo errado (backup antigo ou editado à mão). */
@@ -53,6 +55,7 @@ export function normaliza(r) {
           : ['door', 'window', 'sym', 'mark', 'text'].includes(e.t) && n(e, 'x', 'y')))
       .map((e) => ({ ...e, id: e.id || uid() }));
   }
+  if (r.t === 'pack') out.records = out.records.filter((x) => x && typeof x.id === 'string' && DE_LIVRO.includes(x.t)).map(normaliza);
   const objs = (a) => a.filter((x) => x && typeof x === 'object');
   for (const k of ['clues', 'counters', 'log', 'parts', 'history', 'players', 'results', 'res', 'npcF', 'itemF']) {
     if (Array.isArray(out[k]) && k in base) out[k] = objs(out[k]);
@@ -285,18 +288,45 @@ export function duplica(id) {
   return novo;
 }
 
+/* ───────── Livros: catálogo por sistema, guardado no aparelho ─────────
+   As fichas do livro ficam fora da campanha. Ao escolher uma, entra uma cópia editável. */
+export const baseDoSistema = (id) => { const s = pega(id); return s && s.t === 'system' ? s.base : id; };
+export const livrosDe = (sis) => lista('pack').filter((p) => p.system === baseDoSistema(sis)).sort(porTitulo);
+let catCache = { k: '', l: [] };
+export function catalogo(c) {
+  const ps = livrosDe(pega(c).system), k = c + ps.map((p) => p.id + p.u).join();
+  if (catCache.k !== k) catCache = { k, l: ps.flatMap((p) => p.records.map((r) => ({ ...r, c, livro: p.name }))) };
+  return catCache.l;
+}
+export const chave = (r) => [r.t, r.kind || '', semAcento(r.title)].join('|');
+/** Diz quais fichas do livro já têm cópia na campanha. */
+export function presentes(c) {
+  const m = new Map();
+  for (const r of regs.values()) if (r.c === c && DE_LIVRO.includes(r.t)) { m.set(chave(r), r); if (r.cat) m.set(r.cat, r); }
+  return (x) => m.get(x.id) || m.get(chave(x));
+}
+/** Traz a ficha do livro para a campanha, ou devolve a que já está lá. */
+export function traz(x) {
+  const ja = presentes(x.c)(x);
+  if (ja) return ja;
+  const { id, livro, u, ...d } = structuredClone(x);
+  return cria(x.t, { ...d, cat: id });
+}
+export const apagaVarios = (ids) => apaga(ids);
+
 /* ───────── Busca ───────── */
 export const etiquetas = (r) => (r.tags || '').split(',').map((s) => s.trim()).filter(Boolean);
-export function busca(c, texto, tipos) {
+export const busca = (c, texto, tipos) => buscaEm(todos().filter((r) => r.c === c && NAVEGAVEL.has(r.t)), texto, tipos);
+export function buscaEm(onde, texto, tipos) {
   const q = semAcento(texto).trim();
   if (!q) return [];
   const out = [];
-  for (const r of regs.values()) {
-    if (r.c !== c || !NAVEGAVEL.has(r.t) || (tipos && !tipos.includes(r.t))) continue;
+  for (const r of onde) {
+    if (tipos && !tipos.includes(r.t)) continue;
     const tit = semAcento(r.title);
     let p = tit.startsWith(q) ? 4 : tit.includes(q) ? 3 : etiquetas(r).some((e) => semAcento(e).includes(q)) ? 2 : 0;
     if (!p) {
-      const corpo = Object.entries(r).filter(([k, v]) => typeof v === 'string' && !['id', 'c', 't', 'img', 'bg'].includes(k)).map((x) => x[1])
+      const corpo = Object.entries(r).filter(([k, v]) => typeof v === 'string' && !['id', 'c', 't', 'img', 'bg', 'cat', 'livro'].includes(k)).map((x) => x[1])
         .concat(Object.values(r.stats || {}), (r.clues || []).map((x) => x.t)).join(' ');
       if (semAcento(corpo).includes(q)) p = 1;
     }
@@ -334,6 +364,7 @@ export function useRota() {
   return h.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
 }
 export function abre(comp, props = {}) {
+  recado = null;
   paineis.push({ id: uid(), comp, props });
   history.pushState({ p: paineis.length }, '');
   pinta();
@@ -367,10 +398,10 @@ export const rotaDe = (r) => (r.t === 'map' ? `#/c/${r.c}/mapa/${r.id}` : `#/c/$
 
 /* ───────── Aviso curto ───────── */
 let recado = null, tempo = 0;
-export function avisar(texto, acao) {
+export function avisar(texto, acao, ms = acao ? 5000 : 3200) {
   recado = { texto, acao };
   clearTimeout(tempo);
-  tempo = setTimeout(() => { recado = null; pinta(); }, acao ? 12000 : 3200);
+  tempo = setTimeout(() => { recado = null; pinta(); }, ms);
   pinta();
 }
 export const recadoAtual = () => recado;

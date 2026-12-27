@@ -52,7 +52,7 @@ p{overflow-wrap:anywhere}
 .chip{min-height:2.6rem;padding:.3rem .85rem;border:1px solid var(--line);border-radius:4px;background:var(--s1);display:inline-flex;align-items:center;gap:.4rem;text-align:left;line-height:1.15}
 .chip.on{background:var(--ac);color:var(--acx);border-color:var(--ac);font-weight:700}
 .chips{display:flex;flex-wrap:wrap;gap:.45rem}
-.rola{display:flex;gap:.45rem;overflow-x:auto;margin:0 -1rem 1rem;padding:.15rem 1rem;scrollbar-width:none}
+.rola{position:relative;display:flex;gap:.45rem;overflow-x:auto;margin:0 -1rem 1rem;padding:.15rem 1rem;scrollbar-width:none}
 .rola::-webkit-scrollbar{display:none}
 .rola>*{flex:none}
 .vazio{color:var(--mut);padding:1rem 0}
@@ -236,3 +236,11 @@ input[type=range]{width:100%;accent-color:var(--ac);min-height:2.5rem}
 .mapas a{display:block}.mapas canvas{aspect-ratio:4/5;object-fit:contain}
 .mapas strong{display:block;margin-top:.3rem;line-height:1.2}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* campanha ou livro */
+.visao{display:grid;grid-template-columns:1fr 1fr;margin-bottom:.9rem;border-bottom:1px solid var(--line)}
+.visao button{min-height:3rem;font-weight:700;color:var(--mut);border-bottom:3px solid transparent;margin-bottom:-1px}
+.visao button.on{color:var(--ac);border-color:var(--ac)}
+.sep{width:1px;align-self:stretch;background:var(--line);margin:0 .25rem}
+.rel>.ic:last-child{margin-left:auto}
+.rel .cresce small{overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}

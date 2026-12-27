@@ -11,20 +11,25 @@ const P = {
   olho: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z', olhoN: 'M4 4l16 16M9 5.500A10 10 0 0112 5c6 0 10 7 10 7a18 18 0 01-3 3.700M6 7.500A18 18 0 002 12s4 7 10 7a9.500 9.500 0 004-.9',
   scene: 'M4 9h16v11H4zM4 9l2-5 15 2-1 3M9 4.500L8 9M15 5.300L14 9', place: 'M12 21s7-6.500 7-12a7 7 0 00-14 0c0 5.500 7 12 7 12zM12 11.500a2.500 2.500 0 100-5 2.500 2.500 0 000 5z',
   npc: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-5 3.500-7 8-7s8 2 8 7', criatura: 'M5 4l3 4h8l3-4v9a7 7 0 01-14 0zM9 12v.01M15 12v.01M9 16l1.500-1L12 16l1.500-1 1.500 1',
+  ritual: 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 5l6 10.500H6z', poder: 'M13 3L5 14h6l-1 7 8-11h-6z', classe: 'M12 3l7 3v6c0 4.500-3 7.500-7 9-4-1.500-7-4.500-7-9V6zM9 12l2 2 4-4', livro: 'M4 5c3-1 6-.5 8 1 2-1.500 5-2 8-1v14c-3-1-6-.5-8 1-2-1.500-5-2-8-1zM12 6v14',
   item: 'M8 11a4 4 0 100-8 4 4 0 000 8zM11 10l9 9M16 15l2-2M18.500 17.500l2-2', rule: 'M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7', encounter: 'M5 4l11 11M19 4L8 15M13 18l5-5M11 18l-5-5M17 17l3 3M7 17l-3 3',
   map: 'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14', cima: 'M6 15l6-6 6 6', baixo: 'M6 9l6 6 6-6', dir: 'M9 5l7 7-7 7', certo: 'M5 13l4 4L19 7', alca: 'M8 7v.01M8 12v.01M8 17v.01M15 7v.01M15 12v.01M15 17v.01',
   desfaz: 'M9 7L4 12l5 5M4 12h10a6 6 0 010 12', refaz: 'M15 7l5 5-5 5M20 12H10a6 6 0 000 12', gira: 'M20 12a8 8 0 11-2.500-5.800M20 3v5h-5', envia: 'M4 12l16-8-6 16-3-6z', tela: 'M3 5h18v12H3zM9 21h6M12 17v4', baixa: 'M12 4v11M7 11l5 5 5-5M5 20h14', camera: 'M4 8h4l1.500-3h5L16 8h4v11H4zM12 16.500a3.500 3.500 0 100-7 3.500 3.500 0 000 7z', chave: 'M8 11a4 4 0 100-8 4 4 0 000 8zM11 10l9 9M16 15l2-2',
 };
 export const Ic = ({ n, t = 22 }) => html`<svg class="ic" width=${t} height=${t} viewBox="0 0 24 24" aria-hidden="true"><path d=${P[n] || P.painel} /></svg>`;
 export const Estrela = ({ on, t = 22 }) => html`<svg class=${'ic' + (on ? ' cheia' : '')} width=${t} height=${t} viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500l2.600 5.500 6 .8-4.400 4.200 1.100 6L12 17.100 6.700 20l1.100-6L3.400 9.800l6-.8z"/></svg>`;
-export const icDe = (r) => (r.t === 'npc' && r.kind === 'criatura' ? 'criatura' : r.t);
+/** Aba (e ícone) de cada ficha: criaturas, rituais, habilidades e classes têm lugar próprio. */
+const ABA_REGRA = { Ritual: 'ritual', Poder: 'poder', Classe: 'classe', Trilha: 'classe', Origem: 'classe' };
+export const icDe = (r) => (r.t === 'npc' && r.kind === 'criatura' ? 'criatura' : r.t === 'rule' ? ABA_REGRA[r.kind] || 'rule' : r.t);
+export const baseDe = (aba) => (aba === 'criatura' ? 'npc' : ['ritual', 'poder', 'classe'].includes(aba) ? 'rule' : aba);
 
 export const TIPOS = {
   scene: { um: 'Cena', varios: 'Cenas', nova: 'Nova cena' }, npc: { um: 'NPC', varios: 'NPCs', nova: 'Novo NPC' }, criatura: { um: 'Criatura', varios: 'Criaturas', nova: 'Nova criatura' },
-  place: { um: 'Local', varios: 'Locais', nova: 'Novo local' }, item: { um: 'Item', varios: 'Itens', nova: 'Novo item' }, rule: { um: 'Regra', varios: 'Regras', nova: 'Nova regra' },
+  place: { um: 'Local', varios: 'Locais', nova: 'Novo local' }, item: { um: 'Item', varios: 'Itens', nova: 'Novo item' },
+  ritual: { um: 'Ritual', varios: 'Rituais', nova: 'Novo ritual' }, poder: { um: 'Habilidade', varios: 'Habilidades', nova: 'Nova habilidade' }, classe: { um: 'Classe', varios: 'Classes e origens', nova: 'Nova trilha ou origem' }, rule: { um: 'Regra', varios: 'Regras', nova: 'Nova regra' },
   encounter: { um: 'Encontro', varios: 'Encontros', nova: 'Novo encontro' }, map: { um: 'Mapa', varios: 'Mapas', nova: 'Novo mapa' },
 };
-export const tipoDe = (r) => TIPOS[r.t === 'npc' && r.kind === 'criatura' ? 'criatura' : r.t];
+export const tipoDe = (r) => (r.t === 'rule' ? { ...TIPOS[icDe(r)], um: r.kind } : TIPOS[icDe(r)]);
 
 export const Bt = ({ children, onClick, k = '', ic, rot, ...p }) => html`<button type="button" class=${'bt ' + k} onClick=${onClick} aria-label=${rot} ...${p}>${ic && html`<${Ic} n=${ic}/>`}${children}</button>`;
 export const BtIc = ({ n, rot, onClick, k = '', ...p }) => html`<button type="button" class=${'btic ' + k} aria-label=${rot} title=${rot} onClick=${onClick} ...${p}><${Ic} n=${n}/></button>`;

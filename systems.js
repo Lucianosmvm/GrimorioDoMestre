@@ -26,7 +26,7 @@ export const PRONTOS = [
       L('ataques', 'Ataques (teste, dano, crítico)'), L('acoes', 'Ações e reações'), L('habil', 'Habilidades'), L('rituais', 'Rituais'), L('enigma', 'Enigma de Medo'),
     ],
     item: [
-      o('tipo', 'Tipo', 'Arma', 'Munição', 'Proteção', 'Acessório', 'Explosivo', 'Item operacional', 'Item paranormal', 'Item amaldiçoado', 'Documento', 'Outro'),
+      o('tipo', 'Tipo', 'Arma', 'Munição', 'Proteção', 'Acessório', 'Explosivo', 'Item operacional', 'Item paranormal', 'Item amaldiçoado', 'Modificação', 'Maldição', 'Documento', 'Outro'),
       o('cat', 'Categoria', '0', 'I', 'II', 'III', 'IV'), s('esp', 'Espaços'), o('elemento', 'Elemento', ...ELEMENTOS),
       s('dano', 'Dano'), s('crit', 'Crítico'), s('alc', 'Alcance'), s('tdano', 'Tipo de dano'), s('prot', 'Defesa ou RD'),
       L('mods', 'Modificações ou maldições'),
@@ -96,7 +96,7 @@ export function sistema(id) {
   const res = r.res.filter((x) => x.l);
   const jaTem = new Set(r.npcF.map((f) => f.k));
   return {
-    id: r.id, name: r.name || 'Sistema sem nome', tag: r.desc, proprio: true,
+    id: r.id, base: r.base, name: r.name || 'Sistema sem nome', tag: r.desc, proprio: true,
     res: res.length ? res : [{ k: 'pv', l: 'Vida' }],
     npc: [...(res.length ? res : [{ k: 'pv', l: 'Vida' }]).filter((x) => !jaTem.has(x.k)).map((x) => ({ ...x, t: 'num' })), ...r.npcF.filter((f) => f.l)],
     item: r.itemF.filter((f) => f.l),
@@ -119,9 +119,9 @@ export function contadoresDa(tipo, jogadores) {
 }
 
 /** Fichas de consulta: cada tipo tem campos próprios, iguais em todos os sistemas. */
-export const TIPOS_REGRA = ['Regra', 'Classe', 'Trilha', 'Origem', 'Poder', 'Ritual'];
-export const VARIOS_REGRA = { Regra: 'Regras', Classe: 'Classes', Trilha: 'Trilhas', Origem: 'Origens', Poder: 'Poderes', Ritual: 'Rituais e magias' };
+export const TIPOS_REGRA = ['Regra', 'Classe', 'Trilha', 'Origem', 'Poder', 'Ritual', 'Perícia', 'Condição', 'Organização'];
 const CONSULTA = {
+  Perícia: [{ ...s('attr', 'Atributo'), w: 1 }],
   Classe: [s('classe', 'Classe')],
   Trilha: [s('classe', 'Classe')],
   Origem: [{ ...s('pericias', 'Perícias'), w: 1 }, { ...s('poder', 'Poder'), w: 1 }],
