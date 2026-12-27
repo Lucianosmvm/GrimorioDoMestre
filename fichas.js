@@ -4,7 +4,7 @@ import * as N from './core.js';
 import { sistema, camposNpc, temValor, camposRegra, TIPOS_REGRA, TIPOS_CENA, contadoresDa } from './systems.js';
 import { Ic, Estrela, icDe, baseDe, TIPOS, tipoDe, Bt, BtIc, Ir, Chip, Vazio, Topo, Abas, Campo, Escolha, Liga, CampoImg, Foto, menu, pergunta, pedeTexto } from './ui.js';
 import { Miniatura } from './mapa.js';
-import { importa } from './telas.js';
+import { importa, FaltaLivro } from './telas.js';
 
 /* Campos de texto por tipo. s = segredo do mestre; pub = os jogadores percebem */
 const CAMPOS = {
@@ -275,19 +275,20 @@ export function Fichas({ c, aba }) {
   return html`<${Topo} titulo="Fichas" sub=${camp.name} volta=${`#/c/${c}`}><${BtIc} n="busca" rot="Buscar na campanha" onClick=${() => abreBusca(c)}/><//>
     <main><div class="rola" ref=${barra} role="group" aria-label="Tipo de ficha">${ABAS.map((k) => html`<${Chip} on=${k === tp} onClick=${() => N.vai(`#/c/${c}/fichas/${k}`, true)}><${Ic} n=${k} t="18"/>${TIPOS[k].varios}<//>`)}</div>
       ${N.DE_LIVRO.includes(t) && html`<div class="visao" role="group" aria-label="De onde vêm as fichas"><button type="button" aria-pressed=${!doLivro} class=${doLivro ? '' : 'on'} onClick=${() => poe({ onde: 'camp' })}>Na campanha <small>${minhas.length}</small></button><button type="button" aria-pressed=${doLivro} class=${doLivro ? 'on' : ''} onClick=${() => poe({ onde: 'livro' })}>Do livro <small>${cat.length}</small></button></div>`}
+      ${N.DE_LIVRO.includes(t) && html`<${FaltaLivro} c=${c}/>`}
       <${Busca} v=${q} set=${(v) => { setQ(v); setMais(LIMITE); }} ph=${`Buscar em ${TIPOS[tp].varios.toLowerCase().replace('npcs', 'NPCs')}`}/>
       <div class="linha"><${Bt} ic="mais" k=${doLivro ? '' : 'forte'} onClick=${() => novaFicha(c, tp)}>${TIPOS[tp].nova}<//>${temFav && minhas.length > 0 && html`<${Chip} on=${fav} onClick=${() => setFav(!fav)}>${t === 'item' ? 'Só itens-chave' : 'Só favoritos'}<//>`}</div>
       ${ops[0].length + ops[1].length > 1 && html`<div class="rola" style="margin-top:.8rem;margin-bottom:.2rem" role="group" aria-label="Filtros">${ops.map((g, i) => html`${i === 1 && ops[0].length > 0 && g.length > 0 && html`<i class="sep"></i>`}${g.map((x) => html`<${Chip} on=${f[i] === x} onClick=${() => poe({ f: f.map((v, j) => (j === i ? (v === x ? '' : x) : v)) })}>${x}<//>`)}`)}</div>`}
       <div style="margin-top:.6rem">${arvore ? ramo('') : l.slice(0, doLivro ? mais : undefined).map((r) => (doLivro ? html`<${LinhaLivro} key=${r.id} r=${r} sis=${sis} ja=${tem(r)}/>` : html`<${Linha} key=${r.id} r=${r} sis=${sis}/>`))}</div>
       ${doLivro && l.length > mais && html`<div style="margin-top:.8rem"><${Bt} k="cheio" onClick=${() => setMais(mais + 100)}>Mostrar mais (${l.length - mais})<//></div>`}
       ${outros > 0 && html`<div class="aviso" style="margin-top:.8rem"><p>Não está na campanha, mas há ${N.plural(outros, 'ficha', 'fichas')} no livro.</p><${Bt} onClick=${() => poe({ onde: 'livro', f: ['', ''] })}>Ver no livro<//></div>`}
-      ${!l.length && !outros && (doLivro && !cat.length ? html`<${SemLivro} c=${c} nome=${sis.name} aba=${tp}/>` : html`<${Vazio}>${q || fav || f[0] || f[1] ? 'Nada com esse filtro.' : cat.length ? 'Nada na campanha ainda. Escolha em “Do livro” ou crie um do zero.' : 'Nada na campanha ainda.'}<//>`)}
+      ${!l.length && !outros && (doLivro && !cat.length ? N.baseDoSistema(camp.system) !== 'ordem' || N.livrosDe(camp.system).length ? html`<${SemLivro} c=${c} nome=${sis.name} aba=${tp}/>` : null : html`<${Vazio}>${q || fav || f[0] || f[1] ? 'Nada com esse filtro.' : cat.length ? 'Nada na campanha ainda. Escolha em “Do livro” ou crie um do zero.' : 'Nada na campanha ainda.'}<//>`)}
     </main><${Abas} c=${c} atual="fichas"/>`;
 }
 function SemLivro({ c, nome, aba }) {
   const tem = N.livrosDe(N.pega(c).system).length > 0;
   return tem ? html`<${Vazio}>Os livros de ${nome} neste aparelho não trazem ${TIPOS[aba].varios.toLowerCase().replace('npcs', 'NPCs')}.<//>`
-    : html`<div class="aviso" style="margin-top:.8rem"><p>Nenhum livro de ${nome} neste aparelho. Importe o arquivo do livro uma vez e as fichas aparecem aqui em todas as campanhas desse sistema.</p><${Bt} onClick=${() => importa()}>Importar livro<//></div>`;
+    : html`<div class="aviso" style="margin-top:.8rem"><p>Nenhum livro de ${nome} neste aparelho. Importe um arquivo de livro para as fichas aparecerem aqui.</p><${Bt} onClick=${() => importa()}>Importar livro<//></div>`;
 }
 function LinhaLivro({ r, sis, ja }) {
   return html`<div class="reg"><button type="button" onClick=${() => previa(r)}><span class="semimg"><${Ic} n=${icDe(r)}/></span><span class="t"><strong>${r.title}</strong><small>${resumo(r, sis)}</small></span></button>

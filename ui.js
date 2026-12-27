@@ -111,7 +111,7 @@ export const Liga = ({ rotulo, v, set, dica }) => html`<label class="liga"><inpu
 
 export function escolheArquivo(accept, f) {
   const i = document.createElement('input');
-  i.type = 'file'; i.accept = accept; i.style.display = 'none';
+  i.type = 'file'; if (accept) i.accept = accept; i.style.display = 'none';
   i.onchange = () => { if (i.files[0]) f(i.files[0]); i.remove(); };
   document.body.append(i); i.click();
 }

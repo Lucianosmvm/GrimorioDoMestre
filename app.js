@@ -2,7 +2,7 @@
 import { html, render, useEffect } from './preact.js';
 import * as N from './core.js';
 import { Paineis, Topo, Bt } from './ui.js';
-import { Campanhas, NovaCampanha, EditaCampanha, PainelCampanha, Sistemas, EditaSistema, Ajustes } from './telas.js';
+import { Campanhas, NovaCampanha, EditaCampanha, PainelCampanha, LiberaLivros, Sistemas, EditaSistema, Ajustes } from './telas.js';
 import { PaginaFicha, Fichas, Mapas } from './fichas.js';
 import { Historia, Sessao, Combate } from './jogo.js';
 import { EditorMapa } from './mapa.js';
@@ -14,6 +14,7 @@ function Tela() {
   useEffect(() => { if (ok) { N.pref.poe('ultima', c); N.muda(c, { opened: Date.now() }); } }, [ok ? c : '']);
   if (a === 'nova') return html`<${NovaCampanha}/>`;
   if (a === 'ajustes') return html`<${Ajustes}/>`;
+  if (a === 'livros') return html`<${LiberaLivros} key=${c} codigo=${c || ''}/>`;
   if (a === 'sistemas') return html`<${Sistemas}/>`;
   if (a === 'sistema') return html`<${EditaSistema} key=${c} id=${c}/>`;
   if (a !== 'c') return html`<${Campanhas}/>`;

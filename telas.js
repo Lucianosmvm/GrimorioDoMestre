@@ -1,5 +1,5 @@
 // Campanhas, painel, sistemas e ajustes
-import { html, useState } from './preact.js';
+import { html, useState, useEffect } from './preact.js';
 import * as N from './core.js';
 import { sistemas, sistema, PRONTOS, temValor } from './systems.js';
 import { Ic, icDe, TIPOS, Bt, BtIc, Ir, Chip, Vazio, Topo, Abas, Campo, Escolha, Liga, CampoImg, Foto, menu, pergunta, pedeTexto, escolheArquivo, entrega, nomeArq } from './ui.js';
@@ -8,6 +8,7 @@ import { opcoesPdf, Losango } from './jogo.js';
 import * as A from './arquivos.js';
 import { exemplos } from './exemplo.js';
 
+const VERSAO_APP = 4; // igual ao número em sw.js
 const ST = [['preparacao', 'Em preparação'], ['ativa', 'Ativa'], ['pausada', 'Pausada'], ['concluida', 'Concluída']];
 const nomeSt = (s) => (ST.find((x) => x[0] === s) || ST[0])[1];
 
@@ -85,6 +86,24 @@ export function EditaCampanha({ c }) {
     <${Bt} k="forte cheio" ic="certo" onClick=${() => N.vai(`#/c/${c}`, true)}>Concluir<//></main>`;
 }
 
+/** Aviso para campanhas de um sistema sem nenhum livro neste aparelho. */
+export function FaltaLivro({ c }) {
+  const sis = N.pega(c).system;
+  if (N.livrosDe(sis).length || N.baseDoSistema(sis) !== 'ordem') return null;
+  return html`<div class="aviso" style="margin-top:1rem"><p><strong>Libere os livros de ${sistema(sis).name}</strong></p><p>Itens, criaturas, locais, rituais e classes já vêm no app. Digite o seu código uma vez neste aparelho.</p><${CodigoLivros}/></div>`;
+}
+function CodigoLivros() {
+  const [v, set] = useState(''), [oc, setOc] = useState(false), [erro, setErro] = useState('');
+  const vai = async (e) => { e.preventDefault(); setOc(true); setErro(''); try { await importaLivros(await A.abreLivros(v)); } catch (x) { setErro(x.message); } setOc(false); };
+  return html`<form onSubmit=${vai} style="margin-top:.6rem"><label class="campo"><span>Código dos livros</span><input value=${v} onInput=${(e) => set(e.target.value)} autocomplete="off" autocapitalize="characters" spellcheck="false"/></label>
+    ${erro && html`<p role="alert" style="color:var(--dg);margin-bottom:.5rem">${erro}</p>`}<div class="linha"><button class="bt forte" disabled=${oc || !v.trim()}>${oc ? 'Liberando…' : 'Liberar livros'}</button><${Bt} k="liso" onClick=${() => importa()}>Usar um arquivo<//></div></form>`;
+}
+/** Link pessoal (#/livros/CÓDIGO): libera com um toque e tira o código do endereço. */
+export function LiberaLivros({ codigo }) {
+  const [erro, setErro] = useState('');
+  useEffect(() => { A.abreLivros(codigo).then(async (d) => { N.vai('#/campanhas', true); await importaLivros(d); }).catch((x) => setErro(x.message)); }, []);
+  return html`<${Topo} titulo="Livros" volta="#/campanhas"/><main class="solta">${erro ? html`<p role="alert">${erro}</p><div style="margin-top:1rem"><${CodigoLivros}/></div>` : html`<p>Liberando os livros…</p>`}</main>`;
+}
 export function PainelCampanha({ c }) {
   const r = N.pega(c), conta = (t, k) => N.lista(t, c).filter((x) => !k || x.kind === k).length;
   const live = r.live && N.pega(r.live.s), ses = N.lista('session', c).sort(N.porOrdem), ult = [...ses].reverse().find((s) => s.done && (s.summary || s.pending));
@@ -94,6 +113,7 @@ export function PainelCampanha({ c }) {
   return html`<${Topo} titulo=${sistema(r.system).name} volta="#/campanhas"><${BtIc} n="busca" rot="Buscar na campanha" onClick=${() => abreBusca(c)}/><${BtIc} n="pontos" rot="Mais ações" onClick=${() => menuCampanha(r)}/><//>
     <main>${r.img && html`<${Foto} id=${r.img} k="capa-g"/>`}<h1>${r.name}</h1>${r.desc && html`<p class="txt sub">${r.desc}</p>`}
       <div style="margin:1.2rem 0"><${Bt} k="forte cheio" ic="sessao" onClick=${() => N.vai(`#/c/${c}/sessao`)}>${live ? `Voltar para ${live.title}` : 'Conduzir sessão'}<//></div>
+      <${FaltaLivro} c=${c}/>
       ${r.next && html`<p>Próxima sessão: <strong>${N.fmtData(r.next)}</strong></p>`}
       ${r.players.some((p) => p.name || p.ch) && html`<p>Mesa: ${r.players.filter((p) => p.name || p.ch).map((p) => (p.ch && p.name ? `${p.ch} (${p.name})` : p.ch || p.name)).join(', ')}</p>`}
       ${ult && html`<div class="aviso" style="margin-top:1rem"><p><strong>${ult.title}</strong></p>${ult.summary && html`<p class="txt">${ult.summary.length > 280 ? ult.summary.slice(0, 280) + '…' : ult.summary}</p>`}${ult.pending && html`<p class="txt" style="margin-top:.4rem"><strong>Pendente:</strong> ${ult.pending}</p>`}</div>`}
@@ -134,7 +154,7 @@ export function EditaSistema({ id }) {
 }
 function CampoConds({ s }) { const [t, set] = useState(s.conds.join(', ')); return html`<${Campo} longo rotulo="Sugeridas durante o combate" ph="Separe por vírgula" v=${t} set=${(v) => { set(v); N.muda(s.id, { conds: [...new Set(v.split(',').map((x) => x.trim()).filter(Boolean))] }); }}/>`; }
 
-export const importa = () => escolheArquivo('.json,application/json,text/plain', async (arq) => {
+export const importa = () => escolheArquivo('', async (arq) => {
     let d; try { d = A.confere(await arq.text()); } catch (e) { N.abre(() => html`<p>${e.message}</p><p class="sub">Seus dados não foram alterados.</p><div class="linha fim"><${Bt} k="forte" onClick=${() => N.fecha()}>Entendi<//></div>`, { titulo: 'Não deu para importar' }); return; }
     if (d.kind === 'livros') { importaLivros(d); return; }
     const camps = d.regs.filter((r) => r.t === 'campaign'), sis = d.regs.filter((r) => r.t === 'system');
@@ -160,11 +180,13 @@ export function Ajustes() {
     <div class="linha"><${Bt} k="forte" ic="baixa" onClick=${fazBackup}>Fazer backup<//><${Bt} onClick=${() => importa()}>Importar arquivo<//></div>
     <h2>Livros</h2><p class="sub" style="margin:0 0 .4rem">As fichas de um livro aparecem em “Do livro” nas campanhas do sistema dele.</p>
     ${N.lista('pack').sort(N.porTitulo).map((k) => html`<div class="reg" key=${k.id}><div class="t" style="padding:.6rem 0"><strong>${k.name}</strong><small>${sistema(k.system).name}, ${k.records.length} fichas</small></div><${BtIc} n="lixo" rot=${`Tirar ${k.name}`} onClick=${async () => { if (await pergunta({ titulo: `Tirar “${k.name}”?`, texto: 'O catálogo sai deste aparelho. As fichas que você já levou para as campanhas continuam.', ok: 'Tirar livro', perigo: true })) N.exclui(k.id); }}/></div>`)}
-    <div style="margin-top:.8rem"><${Bt} ic="livro" onClick=${() => importa()}>Importar livro<//></div>
+    ${!N.livrosDe('ordem').length && html`<${CodigoLivros}/>`}
+    <div style="margin-top:.8rem"><${Bt} ic="livro" onClick=${() => importa()}>Importar outro livro<//></div>
     <h2>Aparência</h2><div class="rot">Tema</div><div class="chips" style="margin-bottom:1rem">${[['escuro', 'Escuro'], ['claro', 'Claro'], ['auto', 'Igual ao celular']].map(([k, l]) => html`<${Chip} on=${tema === k} onClick=${() => p('tema', k)}>${l}<//>`)}</div>
     <div class="rot">Tamanho do texto</div><div class="chips">${[['90', 'Menor'], ['100', 'Normal'], ['115', 'Maior'], ['130', 'Bem maior']].map(([k, l]) => html`<${Chip} on=${fonte === k} onClick=${() => p('fonte', k)}>${l}<//>`)}</div>
     <h2>Sistemas de jogo</h2><${Bt} onClick=${() => N.vai('#/sistemas')}>Sistemas personalizados<//>
     <h2>Instalar no celular</h2><p>No Chrome do Android, abra o menu e toque em “Adicionar à tela inicial”. No iPhone, use Compartilhar e “Adicionar à Tela de Início”. Depois da primeira abertura, funciona sem internet.</p>
+    <p class="sub">Versão do app: ${VERSAO_APP}</p>
     <h2>Dados</h2><div class="linha"><${Bt} onClick=${async () => { await N.gravaVarios(exemplos()); N.avisar('Campanhas de exemplo adicionadas.'); N.vai('#/campanhas'); }}>Adicionar exemplos<//>
     <${Bt} k="perigo" onClick=${async () => { if (await pergunta({ titulo: 'Apagar tudo?', texto: 'Todas as campanhas, sistemas e imagens deste aparelho serão apagados. Sem backup, não dá para recuperar.', ok: 'Apagar tudo', perigo: true })) { await N.substituiTudo([], []); N.avisar('Tudo apagado.'); N.vai('#/campanhas'); } }}>Apagar tudo<//></div></main>`;
 }

@@ -15,6 +15,18 @@ export const exportaSistema = (id) => pacote('sistema', [N.pega(id)]);
 export function regsDaCampanha(c) { const s = N.pega(N.pega(c).system); return [N.pega(c), ...N.todos().filter((r) => r.c === c), ...(s && s.t === 'system' ? [s] : [])]; }
 export const exportaCampanha = (c) => pacote('campanha', regsDaCampanha(c));
 
+/** Abre os livros que vêm com o app. O arquivo é cifrado: sem o código, ninguém lê. */
+export async function abreLivros(codigo) {
+  const cod = String(codigo).toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const resp = await fetch('livros.dat');
+  if (!resp.ok) throw new Error('Não encontrei os livros neste site. Verifique a internet e tente de novo.');
+  const b = new Uint8Array(await resp.arrayBuffer());
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(cod), 'PBKDF2', false, ['deriveKey']);
+  const k = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: b.slice(0, 16), iterations: 300000 }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  let claro;
+  try { claro = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(16, 28) }, k, b.slice(28)); } catch { throw new Error('O código não confere. Copie de novo e tente outra vez.'); }
+  return confere(new TextDecoder().decode(claro));
+}
 /** Confere o arquivo inteiro antes de tocar nos dados. Lança Error com texto claro se algo não serve. */
 export function confere(texto) {
   let j;
