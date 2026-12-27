@@ -244,3 +244,20 @@ input[type=range]{width:100%;accent-color:var(--ac);min-height:2.5rem}
 .sep{width:1px;align-self:stretch;background:var(--line);margin:0 .25rem}
 .rel>.ic:last-child{margin-left:auto}
 .rel .cresce small{overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+
+/* cor por elemento */
+[data-el=sangue]{color:#e0564a!important}[data-el=morte]{color:#a9a39b!important}[data-el=conhecimento]{color:#d3ac54!important}[data-el=energia]{color:#a58bf0!important}[data-el=medo]{color:var(--tx)!important}
+[data-tema=claro] [data-el=sangue]{color:#a32a20!important}[data-tema=claro] [data-el=morte]{color:#55504a!important}[data-tema=claro] [data-el=conhecimento]{color:#74530d!important}[data-tema=claro] [data-el=energia]{color:#5a3bb5!important}
+/* páginas do livro */
+.nolivro{display:flex;align-items:center;gap:.9rem;width:100%;text-align:left;background:var(--s1);border:1px solid var(--line);border-radius:4px;padding:.55rem .8rem .55rem .55rem}
+.nolivro small{display:block;margin-top:.15rem;line-height:1.3}
+.folhinha{width:4.6rem;aspect-ratio:3/4;flex:none;background:var(--s2);display:block;object-fit:cover}
+.folhinha.semf{display:flex;align-items:center;justify-content:center;color:var(--ac);aspect-ratio:1;width:3.4rem}
+.leitor-b{display:flex;align-items:center;gap:.3rem;margin-bottom:.5rem}
+.leitor{overflow:auto;max-height:62dvh;background:#0003;overscroll-behavior:contain}
+.leitor canvas{width:100%;display:block}
+.leitor canvas.recorta{touch-action:none;cursor:crosshair}
+.corte{position:absolute;border:2px solid var(--ac);box-shadow:0 0 0 1px #000;background:#d3ac5426;pointer-events:none}
+.leitor-p{margin-top:.7rem}
+img[data-fig=ritual]{background:#fff;object-fit:contain}
+.reg img.mini{object-position:50% 20%}

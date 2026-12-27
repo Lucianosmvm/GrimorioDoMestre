@@ -6,9 +6,10 @@ import { Ic, icDe, TIPOS, Bt, BtIc, Ir, Chip, Vazio, Topo, Abas, Campo, Escolha,
 import { abreBusca, espia } from './fichas.js';
 import { opcoesPdf, Losango } from './jogo.js';
 import * as A from './arquivos.js';
+import * as P from './livro-pdf.js';
 import { exemplos } from './exemplo.js';
 
-const VERSAO_APP = 4; // igual ao número em sw.js
+const VERSAO_APP = 5; // igual ao número em sw.js
 const ST = [['preparacao', 'Em preparação'], ['ativa', 'Ativa'], ['pausada', 'Pausada'], ['concluida', 'Concluída']];
 const nomeSt = (s) => (ST.find((x) => x[0] === s) || ST[0])[1];
 
@@ -113,7 +114,7 @@ export function PainelCampanha({ c }) {
   return html`<${Topo} titulo=${sistema(r.system).name} volta="#/campanhas"><${BtIc} n="busca" rot="Buscar na campanha" onClick=${() => abreBusca(c)}/><${BtIc} n="pontos" rot="Mais ações" onClick=${() => menuCampanha(r)}/><//>
     <main>${r.img && html`<${Foto} id=${r.img} k="capa-g"/>`}<h1>${r.name}</h1>${r.desc && html`<p class="txt sub">${r.desc}</p>`}
       <div style="margin:1.2rem 0"><${Bt} k="forte cheio" ic="sessao" onClick=${() => N.vai(`#/c/${c}/sessao`)}>${live ? `Voltar para ${live.title}` : 'Conduzir sessão'}<//></div>
-      <${FaltaLivro} c=${c}/>
+      <${FaltaLivro} c=${c}/><${P.FaltaPdf} sistema=${r.system}/>
       ${r.next && html`<p>Próxima sessão: <strong>${N.fmtData(r.next)}</strong></p>`}
       ${r.players.some((p) => p.name || p.ch) && html`<p>Mesa: ${r.players.filter((p) => p.name || p.ch).map((p) => (p.ch && p.name ? `${p.ch} (${p.name})` : p.ch || p.name)).join(', ')}</p>`}
       ${ult && html`<div class="aviso" style="margin-top:1rem"><p><strong>${ult.title}</strong></p>${ult.summary && html`<p class="txt">${ult.summary.length > 280 ? ult.summary.slice(0, 280) + '…' : ult.summary}</p>`}${ult.pending && html`<p class="txt" style="margin-top:.4rem"><strong>Pendente:</strong> ${ult.pending}</p>`}</div>`}
@@ -178,8 +179,8 @@ export function Ajustes() {
   return html`<${Topo} titulo="Ajustes e backup" volta="#/campanhas"/><main class="solta">
     <h2 style="margin-top:0">Backup</h2><p class="sub" style="margin:0 0 .8rem">Tudo fica só neste aparelho. Se você limpar os dados do navegador, as campanhas somem; o backup é a sua garantia. ${ult ? `Último: ${new Date(ult).toLocaleDateString('pt-BR')}.` : 'Você ainda não fez nenhum.'}</p>
     <div class="linha"><${Bt} k="forte" ic="baixa" onClick=${fazBackup}>Fazer backup<//><${Bt} onClick=${() => importa()}>Importar arquivo<//></div>
-    <h2>Livros</h2><p class="sub" style="margin:0 0 .4rem">As fichas de um livro aparecem em “Do livro” nas campanhas do sistema dele.</p>
-    ${N.lista('pack').sort(N.porTitulo).map((k) => html`<div class="reg" key=${k.id}><div class="t" style="padding:.6rem 0"><strong>${k.name}</strong><small>${sistema(k.system).name}, ${k.records.length} fichas</small></div><${BtIc} n="lixo" rot=${`Tirar ${k.name}`} onClick=${async () => { if (await pergunta({ titulo: `Tirar “${k.name}”?`, texto: 'O catálogo sai deste aparelho. As fichas que você já levou para as campanhas continuam.', ok: 'Tirar livro', perigo: true })) N.exclui(k.id); }}/></div>`)}
+    <h2>Livros</h2><p class="sub" style="margin:0 0 .4rem">As fichas de um livro aparecem em “Do livro” nas campanhas do sistema dele. Junte o PDF que você tem para colocar as imagens nas fichas e ver as páginas; ele fica só neste aparelho e não entra no backup.</p>
+    ${N.lista('pack').sort(N.porTitulo).map((k) => html`<div class="reg" key=${k.id}><div class="t" style="padding:.6rem 0"><strong>${k.name}</strong><small>${sistema(k.system).name}, ${k.records.length} fichas${P.livroPdf(k.id) ? (P.temPdf(k.id) ? ', com PDF' : ', sem PDF') : ''}</small></div>${P.livroPdf(k.id) && html`<${Bt} k="liso" onClick=${() => (P.temPdf(k.id) ? P.tiraPdf(k.id) : P.juntaPdf(k.id))}>${P.temPdf(k.id) ? 'Tirar PDF' : 'Juntar PDF'}<//>`}<${BtIc} n="lixo" rot=${`Tirar ${k.name}`} onClick=${async () => { if (await pergunta({ titulo: `Tirar “${k.name}”?`, texto: 'O catálogo sai deste aparelho. As fichas que você já levou para as campanhas continuam.', ok: 'Tirar livro', perigo: true })) { if (P.temPdf(k.id)) P.tiraPdf(k.id); N.exclui(k.id); } }}/></div>`)}
     ${!N.livrosDe('ordem').length && html`<${CodigoLivros}/>`}
     <div style="margin-top:.8rem"><${Bt} ic="livro" onClick=${() => importa()}>Importar outro livro<//></div>
     <h2>Aparência</h2><div class="rot">Tema</div><div class="chips" style="margin-bottom:1rem">${[['escuro', 'Escuro'], ['claro', 'Claro'], ['auto', 'Igual ao celular']].map(([k, l]) => html`<${Chip} on=${tema === k} onClick=${() => p('tema', k)}>${l}<//>`)}</div>
@@ -188,5 +189,5 @@ export function Ajustes() {
     <h2>Instalar no celular</h2><p>No Chrome do Android, abra o menu e toque em “Adicionar à tela inicial”. No iPhone, use Compartilhar e “Adicionar à Tela de Início”. Depois da primeira abertura, funciona sem internet.</p>
     <p class="sub">Versão do app: ${VERSAO_APP}</p>
     <h2>Dados</h2><div class="linha"><${Bt} onClick=${async () => { await N.gravaVarios(exemplos()); N.avisar('Campanhas de exemplo adicionadas.'); N.vai('#/campanhas'); }}>Adicionar exemplos<//>
-    <${Bt} k="perigo" onClick=${async () => { if (await pergunta({ titulo: 'Apagar tudo?', texto: 'Todas as campanhas, sistemas e imagens deste aparelho serão apagados. Sem backup, não dá para recuperar.', ok: 'Apagar tudo', perigo: true })) { await N.substituiTudo([], []); N.avisar('Tudo apagado.'); N.vai('#/campanhas'); } }}>Apagar tudo<//></div></main>`;
+    <${Bt} k="perigo" onClick=${async () => { if (await pergunta({ titulo: 'Apagar tudo?', texto: 'Todas as campanhas, sistemas e imagens deste aparelho serão apagados. Sem backup, não dá para recuperar.', ok: 'Apagar tudo', perigo: true })) { await N.substituiTudo([], []); await N.apagaPdfs([...N.pdfs]); N.avisar('Tudo apagado.'); N.vai('#/campanhas'); } }}>Apagar tudo<//></div></main>`;
 }

@@ -23,6 +23,34 @@ const ABA_REGRA = { Ritual: 'ritual', Poder: 'poder', Classe: 'classe', Trilha: 
 export const icDe = (r) => (r.t === 'npc' && r.kind === 'criatura' ? 'criatura' : r.t === 'rule' ? ABA_REGRA[r.kind] || 'rule' : r.t);
 export const baseDe = (aba) => (aba === 'criatura' ? 'npc' : ['ritual', 'poder', 'classe'].includes(aba) ? 'rule' : aba);
 
+/** Ícones por tipo de item e cor por elemento, desenhados para este app. */
+const DESENHO = {
+  corte: 'M20 4l-1 5L9 19l-4-4L15 5zM4 14l6 6M7 17l-3 3', impacto: 'M12 4h8v6h-8zM12 8L4 19M8 20l-4-3', disparo: 'M7 3c9 2 12 9 14 14M7 3l14 14M4 20L16 8M12 8h4v4M4 20l1-4M4 20l4-1',
+  fogo: 'M3 8h17v4h-8l-1 3H8l-1 5H3l2-8H3zM16 8V6', pesada: 'M2 9h16v5H2zM18 7h3v9h-3zM7 14l-1 5h3l1-5M12 14l3 5M5 9V6h4v3', Munição: 'M6 20V10c0-3 1-5 2-6 1 1 2 3 2 6v10zM14 20V10c0-3 1-5 2-6 1 1 2 3 2 6v10zM6 16h4M14 16h4',
+  Proteção: 'M12 3l8 3v5c0 5-4 8-8 10-4-2-8-5-8-10V6zM12 3v18', Acessório: 'M4 8h16v12H4zM9 8V5h6v3M4 13h16M12 12v3', Explosivo: 'M11 21a7 7 0 100-14 7 7 0 000 14zM14 8l2-3 3 1M19 6l2-2M11 11a3 3 0 00-3 3',
+  'Item operacional': 'M14 7a4 4 0 015-4l-2.500 2.500 2 2L21 5a4 4 0 01-5 5L7 20l-3-3 10-9z', 'Item paranormal': 'M12 3l2.500 6.500L21 12l-6.500 2.500L12 21l-2.500-6.500L3 12l6.500-2.500z', 'Item amaldiçoado': 'M12 3c5 0 8 3 8 8 0 3-1 4-3 5v4H7v-4c-2-1-3-2-3-5 0-5 3-8 8-8zM9 11v1M15 11v1M10 20v-3M14 20v-3',
+  Modificação: 'M12 15a3 3 0 100-6 3 3 0 000 6zM12 3v3M12 18v3M3 12h3M18 12h3M5.500 5.500l2 2M16.500 16.500l2 2M18.500 5.500l-2 2M7.500 16.500l-2 2', Maldição: 'M3 12s4-6 9-6 9 6 9 6-4 6-9 6-9-6-9-6zM12 8v8M12 18v3M7 17l-1 3M17 17l1 3', Documento: 'M6 3h9l4 4v14H6zM9 11h7M9 15h7M9 7h3',
+};
+function desenhoDe(r) {
+  if (r.t !== 'item' || !r.stats) return '';
+  const { tipo } = r.stats, g = `${r.tags || ''}`;
+  if (tipo !== 'Arma') return DESENHO[tipo] || '';
+  if (/pesada/.test(g)) return DESENHO.pesada;
+  if (/fogo/.test(g) || r.stats.tdano === 'Balístico') return DESENHO.fogo;
+  if (/disparo/.test(g)) return DESENHO.disparo;
+  return r.stats.tdano === 'Impacto' ? DESENHO.impacto : DESENHO.corte;
+}
+/** Figura tirada do PDF do mestre. */
+export function Fig({ r, k }) {
+  const id = N.figDe(r), [u, setU] = useState('');
+  useEffect(() => { let v = true; setU(''); if (id) N.urlFig(id).then((x) => v && setU(x)); return () => { v = false; }; }, [id]);
+  return html`<img class=${k} src=${u || 'data:,'} alt=${k === 'mini' ? '' : r.title} data-fig=${r.t === 'rule' && r.kind === 'Ritual' ? 'ritual' : null}/>`;
+}
+export function Selo({ r }) {
+  if (N.figDe(r)) return html`<${Fig} r=${r} k="mini"/>`;
+  const d = desenhoDe(r), el = r.stats && r.stats.elemento;
+  return html`<span class="semimg" data-el=${el ? N.semAcento(el) : null}>${d ? html`<svg class="ic" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d=${d}/></svg>` : html`<${Ic} n=${icDe(r)}/>`}</span>`;
+}
 export const TIPOS = {
   scene: { um: 'Cena', varios: 'Cenas', nova: 'Nova cena' }, npc: { um: 'NPC', varios: 'NPCs', nova: 'Novo NPC' }, criatura: { um: 'Criatura', varios: 'Criaturas', nova: 'Nova criatura' },
   place: { um: 'Local', varios: 'Locais', nova: 'Novo local' }, item: { um: 'Item', varios: 'Itens', nova: 'Novo item' },

@@ -2,7 +2,8 @@
 import { html, useState, useEffect, useRef } from './preact.js';
 import * as N from './core.js';
 import { sistema, camposNpc, temValor, camposRegra, TIPOS_REGRA, TIPOS_CENA, contadoresDa } from './systems.js';
-import { Ic, Estrela, icDe, baseDe, TIPOS, tipoDe, Bt, BtIc, Ir, Chip, Vazio, Topo, Abas, Campo, Escolha, Liga, CampoImg, Foto, menu, pergunta, pedeTexto } from './ui.js';
+import { NoLivro } from './livro-pdf.js';
+import { Ic, Selo, Fig, Estrela, icDe, baseDe, TIPOS, tipoDe, Bt, BtIc, Ir, Chip, Vazio, Topo, Abas, Campo, Escolha, Liga, CampoImg, Foto, menu, pergunta, pedeTexto } from './ui.js';
 import { Miniatura } from './mapa.js';
 import { importa, FaltaLivro } from './telas.js';
 
@@ -38,6 +39,8 @@ export function Ficha({ r, abre }) {
   const nada = !campos.some(([k]) => r[k]) && !(stats && stats.some((f) => temValor(r.stats[f.k]))) && !r.img && !(r.clues || []).length && !(r.parts || []).length;
   return html`<div class="ficha">
     ${r.img && html`<${Foto} id=${r.img} k="foto" alt=${r.title}/>`}
+    ${!r.img && N.figDe(r) && html`<${Fig} r=${r} k="foto"/>`}
+    <${NoLivro} r=${r}/>
     ${r.t === 'item' && (r.holder || r.key) && html`<p>${r.key && html`<strong>Item-chave. </strong>`}${r.holder && html`Está com <strong>${nomeDono(r.holder)}</strong>.`}</p>`}
     ${r.t === 'rule' && r.ref && html`<p class="sub">Referência: ${r.ref}</p>`}
     ${r.t === 'encounter' && r.parts.length > 0 && html`<p>${r.parts.map((p) => `${p.q}× ${(N.pega(p.npc) || p).title || p.name}`).join(', ')}</p>`}
@@ -291,7 +294,7 @@ function SemLivro({ c, nome, aba }) {
     : html`<div class="aviso" style="margin-top:.8rem"><p>Nenhum livro de ${nome} neste aparelho. Importe um arquivo de livro para as fichas aparecerem aqui.</p><${Bt} onClick=${() => importa()}>Importar livro<//></div>`;
 }
 function LinhaLivro({ r, sis, ja }) {
-  return html`<div class="reg"><button type="button" onClick=${() => previa(r)}><span class="semimg"><${Ic} n=${icDe(r)}/></span><span class="t"><strong>${r.title}</strong><small>${resumo(r, sis)}</small></span></button>
+  return html`<div class="reg"><button type="button" onClick=${() => previa(r)}><${Selo} r=${r}/><span class="t"><strong>${r.title}</strong><small>${resumo(r, sis)}</small></span></button>
     ${ja ? html`<${BtIc} n="certo" k="on" rot=${`${r.title} já está na campanha. Abrir`} onClick=${() => N.vai(N.rotaDe(ja))}/>` : html`<${BtIc} n="mais" rot=${`Usar ${r.title} na campanha`} onClick=${() => poeNaCampanha(r)}/>`}</div>`;
 }
 function resumo(r, sis) {
@@ -302,7 +305,7 @@ function resumo(r, sis) {
   return r.description || '';
 }
 function Linha({ r, sis }) {
-  return html`<div class="reg"><${Ir} h=${N.rotaDe(r)}>${r.img ? html`<${Foto} id=${r.img} k="mini"/>` : html`<span class="semimg"><${Ic} n=${icDe(r)}/></span>`}
+  return html`<div class="reg"><${Ir} h=${N.rotaDe(r)}>${r.img ? html`<${Foto} id=${r.img} k="mini"/>` : html`<${Selo} r=${r}/>`}
     <span class="t"><strong>${r.title}${r.key ? html` <${Ic} n="chave" t="15"/>` : ''}</strong><small>${resumo(r, sis)}</small></span><//>
     ${(r.t === 'npc' || r.t === 'rule') && html`<button type="button" class="btic" aria-label=${r.fav ? `Tirar ${r.title} dos favoritos` : `Favoritar ${r.title}`} aria-pressed=${r.fav} onClick=${() => N.muda(r.id, { fav: !r.fav })}><${Estrela} on=${r.fav}/></button>`}</div>`;
 }

@@ -78,12 +78,13 @@ const fimTx = (tx) => new Promise((ok, no) => { tx.oncomplete = () => ok(); tx.o
 
 export async function abreBanco() {
   try {
-    const req = indexedDB.open('grimorio-do-mestre', 1);
+    const req = indexedDB.open('grimorio-do-mestre', 2);
     req.onupgradeneeded = () => {
-      req.result.createObjectStore('regs', { keyPath: 'id' });
-      req.result.createObjectStore('imgs', { keyPath: 'id' });
+      for (const l of ['regs', 'imgs', 'pdfs']) if (!req.result.objectStoreNames.contains(l)) req.result.createObjectStore(l, { keyPath: 'id' });
     };
     bd = await espera(req);
+    bd.onversionchange = () => bd.close(); // outra aba abriu uma versão mais nova do app
+    (await espera(bd.transaction('pdfs').objectStore('pdfs').getAllKeys())).forEach((k) => pdfs.add(k));
     for (const r of await espera(bd.transaction('regs').objectStore('regs').getAll())) {
       if (VAZIOS[r.t]) regs.set(r.id, normaliza(r));
     }
@@ -164,6 +165,26 @@ function apaga(ids) {
   ids.forEach((i) => regs.delete(i));
   quieto(grava((tx) => ids.forEach((i) => tx.objectStore('regs').delete(i))));
   avisa();
+}
+
+/* ───────── PDF dos livros: só neste aparelho, fora do backup ───────── */
+export const pdfs = new Set();
+export const pegaPdf = (id) => espera(bd.transaction('pdfs').objectStore('pdfs').get(id));
+export function guardaPdf(r) {
+  const tx = bd.transaction('pdfs', 'readwrite'); tx.objectStore('pdfs').put(r);
+  return fimTx(tx).then(() => { pdfs.add(r.id); figs.delete(r.id); avisa(); });
+}
+export function apagaPdfs(ids) {
+  const tx = bd.transaction('pdfs', 'readwrite'); ids.forEach((i) => tx.objectStore('pdfs').delete(i));
+  return fimTx(tx).then(() => { ids.forEach((i) => { pdfs.delete(i); figs.delete(i); }); avisa(); });
+}
+
+/** Figura do livro para uma ficha (da lista do livro ou já levada para a campanha). */
+export const figDe = (r) => { const k = 'fig-' + (r.cat || r.id); return pdfs.has(k) ? k : ''; };
+const figs = new Map();
+export async function urlFig(k) {
+  if (!figs.has(k)) figs.set(k, pegaPdf(k).then((x) => (x ? URL.createObjectURL(x.blob) : '')));
+  return figs.get(k);
 }
 
 /* ───────── Imagens ───────── */

@@ -34,9 +34,11 @@ Para testar no computador: `python3 -m http.server` nesta pasta e abra `http://l
 | `mapa.js`, `mapa-desenho.js` | editor, apresentação, impressão e símbolos |
 | `telas.js` | campanhas, painel, sistemas e ajustes |
 | `arquivos.js`, `pdf.js` | backup, importação e PDF |
+| `livro-pdf.js` | leitor das páginas do PDF do mestre, guardado só no aparelho |
+| `figuras.js` | posição de cada figura no PDF do mestre (nenhuma imagem) |
 | `exemplo.js` | campanhas de exemplo |
 | `livros.dat` | fichas de consulta do mestre, cifradas; só abrem com o código dele |
 
 Ordem Paranormal, D&D, Tormenta20 e Chamado de Cthulhu são citados só para identificar o sistema da campanha. O app não é oficial e não inclui textos dos livros em aberto.
 
-Bibliotecas: Preact e HTM (MIT; `htm` é Apache 2.0). Fontes: Alegreya, Alegreya Sans e Grenze (SIL Open Font License 1.1).
+Bibliotecas: Preact e HTM (MIT; `htm` é Apache 2.0) e PDF.js (Apache 2.0). Fontes: Alegreya, Alegreya Sans e Grenze (SIL Open Font License 1.1).
