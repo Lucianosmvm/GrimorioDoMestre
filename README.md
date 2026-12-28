@@ -36,6 +36,8 @@ Para testar no computador: `python3 -m http.server` nesta pasta e abra `http://l
 | `arquivos.js`, `pdf.js` | backup, importação e PDF |
 | `livro-pdf.js` | leitor das páginas do PDF do mestre, guardado só no aparelho |
 | `figuras.js` | posição de cada figura no PDF do mestre (nenhuma imagem) |
+| `desenhos.js`, `desenhos-mapa.js`, `arte.js` | ilustrações originais em SVG e a escolha do desenho de cada ficha |
+| `caderno.js` | notas do mestre em seções |
 | `exemplo.js` | campanhas de exemplo |
 | `livros.dat` | fichas de consulta do mestre, cifradas; só abrem com o código dele |
 

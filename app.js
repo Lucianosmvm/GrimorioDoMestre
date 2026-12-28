@@ -3,9 +3,10 @@ import { html, render, useEffect } from './preact.js';
 import * as N from './core.js';
 import { Paineis, Topo, Bt } from './ui.js';
 import { Campanhas, NovaCampanha, EditaCampanha, PainelCampanha, LiberaLivros, Sistemas, EditaSistema, Ajustes } from './telas.js';
-import { PaginaFicha, Fichas, Mapas } from './fichas.js';
+import { PaginaFicha, Fichas, IndiceFichas, Mapas } from './fichas.js';
 import { Historia, Sessao, Combate } from './jogo.js';
 import { EditorMapa } from './mapa.js';
+import { Caderno } from './caderno.js';
 import { exemplos } from './exemplo.js';
 
 function Tela() {
@@ -21,6 +22,8 @@ function Tela() {
   if (!ok) return html`<${Topo} titulo="Campanha" volta="#/campanhas"/><main class="solta"><p class="vazio">Esta campanha não existe mais neste aparelho.</p><${Bt} onClick=${() => N.vai('#/campanhas', true)}>Ver campanhas<//></main>`;
   if (b === 'editar') return html`<${EditaCampanha} c=${c}/>`;
   if (b === 'historia') return html`<${Historia} c=${c}/>`;
+  if (b === 'fichas' && !id) return html`<${IndiceFichas} c=${c}/>`;
+  if (b === 'caderno') return html`<${Caderno} c=${c}/>`;
   if (b === 'fichas') return html`<${Fichas} key=${id} c=${c} aba=${id}/>`;
   if (b === 'f') return html`<${PaginaFicha} key=${id} c=${c} id=${id} editar=${x === 'editar'}/>`;
   if (b === 'mapas') return html`<${Mapas} c=${c}/>`;

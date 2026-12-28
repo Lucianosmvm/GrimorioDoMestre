@@ -85,14 +85,6 @@ export const tiraPdf = (id) => { abertos.delete(id); const n = LIVROS.findIndex(
 export const temPdf = (id) => N.pdfs.has(id);
 export const livroPdf = (id) => LIVROS.find((x) => x.id === id);
 
-/** Convite no painel, enquanto falta algum PDF. */
-export function FaltaPdf({ sistema }) {
-  const [fora, setFora] = useState(() => { try { return localStorage.getItem('gm-sempdf') === '1'; } catch { return false; } });
-  const l = N.livrosDe(sistema).map((k) => livroPdf(k.id)).filter((x) => x && !temPdf(x.id));
-  if (fora || !l.length) return null;
-  return html`<div class="aviso" style="margin-top:1rem"><p><strong>Imagens do livro</strong></p><p>Escolha o PDF que você tem. O app tira as figuras dele e coloca nas fichas. Tudo fica só neste aparelho.</p>
-    <div class="linha" style="margin-top:.6rem">${l.map((x) => html`<${Bt} ic="livro" onClick=${() => juntaPdf(x.id)}>${x.nome}<//>`)}<${Bt} k="liso" onClick=${() => { try { localStorage.setItem('gm-sempdf', '1'); } catch { /* sem armazenamento */ } setFora(true); }}>Agora não<//></div></div>`;
-}
 function Folha({ id, folha, larg, k }) {
   const ref = useRef(), [e, setE] = useState('lendo');
   useEffect(() => { let v = true; setE('lendo'); pinta(id, folha, ref.current, larg, () => v).then(() => v && setE('')).catch(() => v && setE('erro')); return () => { v = false; }; }, [id, folha, larg]);

@@ -2,14 +2,16 @@
 import { html, useState, useEffect } from './preact.js';
 import * as N from './core.js';
 import { sistemas, sistema, PRONTOS, temValor } from './systems.js';
-import { Ic, icDe, TIPOS, Bt, BtIc, Ir, Chip, Vazio, Topo, Abas, Campo, Escolha, Liga, CampoImg, Foto, menu, pergunta, pedeTexto, escolheArquivo, entrega, nomeArq } from './ui.js';
+import { Ic, Selo, Bt, BtIc, Ir, Chip, Vazio, Topo, Abas, Campo, Escolha, Liga, CampoImg, Foto, menu, pergunta, pedeTexto, escolheArquivo, entrega, nomeArq } from './ui.js';
 import { abreBusca, espia } from './fichas.js';
 import { opcoesPdf, Losango } from './jogo.js';
 import * as A from './arquivos.js';
 import * as P from './livro-pdf.js';
+import { Desenho } from './arte.js';
+import { temNota } from './caderno.js';
 import { exemplos } from './exemplo.js';
 
-const VERSAO_APP = 5; // igual ao número em sw.js
+const VERSAO_APP = 6; // igual ao número em sw.js
 const ST = [['preparacao', 'Em preparação'], ['ativa', 'Ativa'], ['pausada', 'Pausada'], ['concluida', 'Concluída']];
 const nomeSt = (s) => (ST.find((x) => x[0] === s) || ST[0])[1];
 
@@ -106,21 +108,25 @@ export function LiberaLivros({ codigo }) {
   return html`<${Topo} titulo="Livros" volta="#/campanhas"/><main class="solta">${erro ? html`<p role="alert">${erro}</p><div style="margin-top:1rem"><${CodigoLivros}/></div>` : html`<p>Liberando os livros…</p>`}</main>`;
 }
 export function PainelCampanha({ c }) {
-  const r = N.pega(c), conta = (t, k) => N.lista(t, c).filter((x) => !k || x.kind === k).length;
+  const r = N.pega(c);
   const live = r.live && N.pega(r.live.s), ses = N.lista('session', c).sort(N.porOrdem), ult = [...ses].reverse().find((s) => s.done && (s.summary || s.pending));
   const prep = N.lista('scene', c).filter((x) => x.status === 'preparada' || x.status === 'rascunho').sort((a, b) => ses.findIndex((s) => s.id === a.session) - ses.findIndex((s) => s.id === b.session) || a.order - b.order).slice(0, 4);
   const favs = N.lista('npc', c).filter((x) => x.fav).sort(N.porTitulo);
-  const T = [['npc', 'fichas/npc', conta('npc', 'npc')], ['criatura', 'fichas/criatura', conta('npc', 'criatura')], ['place', 'fichas/place', conta('place')], ['item', 'fichas/item', conta('item')], ...['ritual', 'poder', 'classe', 'rule'].map((k) => [k, `fichas/${k}`, N.lista('rule', c).filter((x) => icDe(x) === k).length]), ['encounter', 'fichas/encounter', conta('encounter')], ['scene', 'historia', conta('scene')], ['map', 'mapas', conta('map')]];
+  const notas = temNota(c);
   return html`<${Topo} titulo=${sistema(r.system).name} volta="#/campanhas"><${BtIc} n="busca" rot="Buscar na campanha" onClick=${() => abreBusca(c)}/><${BtIc} n="pontos" rot="Mais ações" onClick=${() => menuCampanha(r)}/><//>
     <main>${r.img && html`<${Foto} id=${r.img} k="capa-g"/>`}<h1>${r.name}</h1>${r.desc && html`<p class="txt sub">${r.desc}</p>`}
       <div style="margin:1.2rem 0"><${Bt} k="forte cheio" ic="sessao" onClick=${() => N.vai(`#/c/${c}/sessao`)}>${live ? `Voltar para ${live.title}` : 'Conduzir sessão'}<//></div>
-      <${FaltaLivro} c=${c}/><${P.FaltaPdf} sistema=${r.system}/>
+      <${FaltaLivro} c=${c}/>
       ${r.next && html`<p>Próxima sessão: <strong>${N.fmtData(r.next)}</strong></p>`}
       ${r.players.some((p) => p.name || p.ch) && html`<p>Mesa: ${r.players.filter((p) => p.name || p.ch).map((p) => (p.ch && p.name ? `${p.ch} (${p.name})` : p.ch || p.name)).join(', ')}</p>`}
       ${ult && html`<div class="aviso" style="margin-top:1rem"><p><strong>${ult.title}</strong></p>${ult.summary && html`<p class="txt">${ult.summary.length > 280 ? ult.summary.slice(0, 280) + '…' : ult.summary}</p>`}${ult.pending && html`<p class="txt" style="margin-top:.4rem"><strong>Pendente:</strong> ${ult.pending}</p>`}</div>`}
-      ${prep.length > 0 && html`<h2>Próximas cenas</h2>${prep.map((x) => html`<${Ir} k="rel" h=${N.rotaDe(x)}><${Losango} s=${x.status}/><span class="cresce">${x.title}</span><${Ic} n="dir" t="18"/><//>`)}`}
-      ${favs.length > 0 && html`<h2>Favoritos</h2><div class="chips">${favs.map((x) => html`<${Chip} onClick=${() => espia(x)}><${Ic} n=${icDe(x)} t="18"/>${x.title}<//>`)}</div>`}
-      <h2>Tudo da campanha</h2><nav class="contas" aria-label="Módulos">${T.map(([k, h, n]) => html`<${Ir} h=${`#/c/${c}/${h}`}><${Ic} n=${k}/>${TIPOS[k].varios}<b>${n}</b><//>`)}</nav>
+      ${prep.length > 0 && html`<h2>Próximas cenas</h2>${prep.map((x) => html`<${Ir} k="rel" h=${N.rotaDe(x)}><${Selo} r=${x}/><span class="cresce">${x.title}<small>${x.kind || 'Cena'}</small></span><${Losango} s=${x.status}/><//>`)}`}
+      ${favs.length > 0 && html`<h2>Favoritos</h2><div class="faixa">${favs.map((x) => html`<button type="button" onClick=${() => espia(x)}><${Selo} r=${x} k="retrato"/><span>${x.title}</span></button>`)}</div>`}
+      <h2>Preparar</h2><nav class="contas" aria-label="Preparar a campanha">
+        <${Ir} h=${`#/c/${c}/fichas`}><${Desenho} nome="lobo" k="capinha"/><strong>Fichas</strong><small>Criaturas, itens, rituais, locais</small><//>
+        <${Ir} h=${`#/c/${c}/caderno`}><${Desenho} nome="pergaminho" k="capinha"/><strong>Caderno</strong><small>${notas ? N.plural(notas, 'nota', 'notas') : 'Suas anotações'}</small><//>
+        <${Ir} h=${`#/c/${c}/historia`}><${Desenho} nome="teatro" k="capinha"/><strong>História</strong><small>Capítulos, sessões e cenas</small><//>
+        <${Ir} h=${`#/c/${c}/mapas`}><${Desenho} nome="mapa" k="capinha"/><strong>Mapas</strong><small>Desenhar e mostrar à mesa</small><//></nav>
     </main><${Abas} c=${c} atual="painel"/>`;
 }
 
@@ -179,7 +185,7 @@ export function Ajustes() {
   return html`<${Topo} titulo="Ajustes e backup" volta="#/campanhas"/><main class="solta">
     <h2 style="margin-top:0">Backup</h2><p class="sub" style="margin:0 0 .8rem">Tudo fica só neste aparelho. Se você limpar os dados do navegador, as campanhas somem; o backup é a sua garantia. ${ult ? `Último: ${new Date(ult).toLocaleDateString('pt-BR')}.` : 'Você ainda não fez nenhum.'}</p>
     <div class="linha"><${Bt} k="forte" ic="baixa" onClick=${fazBackup}>Fazer backup<//><${Bt} onClick=${() => importa()}>Importar arquivo<//></div>
-    <h2>Livros</h2><p class="sub" style="margin:0 0 .4rem">As fichas de um livro aparecem em “Do livro” nas campanhas do sistema dele. Junte o PDF que você tem para colocar as imagens nas fichas e ver as páginas; ele fica só neste aparelho e não entra no backup.</p>
+    <h2>Livros</h2><p class="sub" style="margin:0 0 .4rem">As fichas de um livro aparecem em “Do livro” nas campanhas do sistema dele. As fichas já vêm ilustradas. Se quiser as figuras do próprio livro, junte o PDF que você tem; ele fica só neste aparelho e não entra no backup.</p>
     ${N.lista('pack').sort(N.porTitulo).map((k) => html`<div class="reg" key=${k.id}><div class="t" style="padding:.6rem 0"><strong>${k.name}</strong><small>${sistema(k.system).name}, ${k.records.length} fichas${P.livroPdf(k.id) ? (P.temPdf(k.id) ? ', com PDF' : ', sem PDF') : ''}</small></div>${P.livroPdf(k.id) && html`<${Bt} k="liso" onClick=${() => (P.temPdf(k.id) ? P.tiraPdf(k.id) : P.juntaPdf(k.id))}>${P.temPdf(k.id) ? 'Tirar PDF' : 'Juntar PDF'}<//>`}<${BtIc} n="lixo" rot=${`Tirar ${k.name}`} onClick=${async () => { if (await pergunta({ titulo: `Tirar “${k.name}”?`, texto: 'O catálogo sai deste aparelho. As fichas que você já levou para as campanhas continuam.', ok: 'Tirar livro', perigo: true })) { if (P.temPdf(k.id)) P.tiraPdf(k.id); N.exclui(k.id); } }}/></div>`)}
     ${!N.livrosDe('ordem').length && html`<${CodigoLivros}/>`}
     <div style="margin-top:.8rem"><${Bt} ic="livro" onClick=${() => importa()}>Importar outro livro<//></div>

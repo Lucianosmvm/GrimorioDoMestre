@@ -2,7 +2,7 @@
 import { html, useState } from './preact.js';
 import * as N from './core.js';
 import { sistema, temValor } from './systems.js';
-import { Ic, icDe, TIPOS, tipoDe, Bt, BtIc, Ir, Chip, Vazio, Topo, Abas, Campo, Escolha, menu, pergunta, pedeTexto, Ordena, reordena, entrega, nomeArq, useTelaAcesa, Estrela } from './ui.js';
+import { Ic, Selo, icDe, TIPOS, tipoDe, Bt, BtIc, Ir, Chip, Vazio, Topo, Abas, Campo, Escolha, menu, pergunta, pedeTexto, Ordena, reordena, entrega, nomeArq, useTelaAcesa, Estrela } from './ui.js';
 import { espia, escolhe, novaFicha, abreBusca, Pistas, nomeStatus, STATUS, confirmaExclui, abreLigar } from './fichas.js';
 import { apresentar, Miniatura } from './mapa.js';
 import { pdfResumo } from './arquivos.js';
@@ -92,7 +92,7 @@ function Conduz({ camp, s }) {
       <div class="linha fim"><${Bt} onClick=${() => N.fecha()}>Continuar jogando<//><${Bt} k="forte" onClick=${() => { N.muda(s.id, { summary: r, pending: p, done: true, date: a.date || N.hoje(), log: [] }); N.muda(c, { live: null, next: d }); N.vai(`#/c/${c}`); N.avisar('Sessão encerrada. O resumo ficou guardado nela.'); }}>Encerrar sessão<//></div>`;
   }, { titulo: 'Encerrar sessão' });
   const regras = N.lista('rule', c).filter((r) => r.fav).sort(N.porTitulo);
-  return html`<${Topo} titulo=${s.title} sub=${camp.name} volta=${`#/c/${c}`}><${BtIc} n="busca" rot="Buscar na campanha" onClick=${() => abreBusca(c, true)}/><${Bt} k="liso" onClick=${encerra}>Encerrar<//><//>
+  return html`<${Topo} titulo=${s.title} sub=${camp.name} volta=${`#/c/${c}`}><${BtIc} n="busca" rot="Buscar na campanha" onClick=${() => abreBusca(c, true)}/><${BtIc} n="caderno" rot="Caderno" onClick=${() => N.vai(`#/c/${c}/caderno`)}/><${Bt} k="liso" onClick=${encerra}>Encerrar<//><//>
     <main class="jogo">${sc ? html`<${CenaJogo} r=${sc} c=${c} trocar=${escolheCena}/>` : html`<div><h1>Sem cena aberta</h1><p class="sub">Dá para jogar só com anotações, ou abrir uma cena.</p><div class="linha" style="margin-top:.8rem"><${Bt} onClick=${escolheCena}>Escolher cena<//><${Bt} ic="mais" onClick=${async () => { const t = await pedeTexto({ titulo: 'Nova cena', rotulo: 'Título' }); if (t) vaiCena(N.cria('scene', { c, title: t, session: s.id, order: cenas.length, status: 'preparada' }).id); }}>Improvisar cena<//></div></div>`}
       ${regras.length > 0 && html`<div><h3>Regras favoritas</h3><div class="chips" style="margin-top:.4rem">${regras.map((r) => html`<${Chip} onClick=${() => espia(r)}><${Estrela} on t="17"/>${r.title}<//>`)}</div></div>`}
       ${s.log.length > 0 && html`<div><button type="button" class="rel" aria-expanded=${verLog} onClick=${() => setVerLog(!verLog)}><span class="cresce">${N.plural(s.log.length, 'anotação', 'anotações')} nesta sessão</span><${Ic} n=${verLog ? 'cima' : 'baixo'}/></button>${verLog && html`<${Log} s=${s}/>`}</div>`}
@@ -113,7 +113,7 @@ function CenaJogo({ r, c, trocar }) {
     ${r.counters.length > 0 && html`<div><h3>Contadores</h3>${r.counters.map((k) => { const m = (d) => N.muda(r.id, (a) => ({ counters: a.counters.map((x) => (x.id === k.id ? { ...x, n: Math.max(0, x.max ? Math.min(x.max, x.n + d) : x.n + d) } : x)) }));
     return html`<div class=${'cont' + (k.max && k.n >= k.max ? ' cheio' : '')} key=${k.id}><span class="cresce">${k.l || 'Contador'}</span><${Bt} rot=${`Diminuir ${k.l}`} onClick=${() => m(-1)}>−<//><b>${k.n}${k.max ? `/${k.max}` : ''}</b><${Bt} rot=${`Aumentar ${k.l}`} onClick=${() => m(1)}>+<//></div>`; })}</div>`}
     ${r.clues.some((x) => x.t) && html`<div><h3>Pistas</h3><${Pistas} r=${r}/></div>`}
-    ${fichas.length > 0 && html`<div><h3>Nesta cena</h3><div class="chips" style="margin-top:.4rem">${fichas.sort((a, b) => ordem.indexOf(icDe(a)) - ordem.indexOf(icDe(b))).map((x) => html`<${Chip} onClick=${() => espia(x)}><${Ic} n=${icDe(x)} t="19"/>${x.title}<//>`)}</div></div>`}
+    ${fichas.length > 0 && html`<div><h3>Nesta cena</h3><div class="faixa">${fichas.sort((a, b) => ordem.indexOf(icDe(a)) - ordem.indexOf(icDe(b))).map((x) => html`<button type="button" key=${x.id} onClick=${() => espia(x)}><${Selo} r=${x} k="retrato"/><span>${x.title}</span></button>`)}</div></div>`}
     ${r.secrets && html`<div class="secreto-b"><details open><summary><${Ic} n="olhoN" t="18"/>Segredos do mestre</summary><p class="txt">${r.secrets}</p></details></div>`}
     ${r.description && html`<div><h3>Descrição</h3><p class="txt">${r.description}</p></div>`}
     ${r.outcomes && html`<div><h3>Desfechos possíveis</h3><p class="txt">${r.outcomes}</p></div>`}
@@ -199,7 +199,7 @@ function Lutador({ p, vez, sis, mp, tira }) {
   }, { titulo: `Condições de ${p.name}` });
   const def = n && n.stats.defesa, metade = pv && pv[0] > 0 && pv[0] <= pv[1] / 2;
   const mais = () => menu(p.name, [n && ['npc', 'Ver ficha', () => espia(n)], ['certo', 'Condições', conds], ['olhoN', p.fora ? 'Voltar à ordem de turnos' : 'Tirar da ordem (caído, fugiu)', () => mp((x) => ({ ...x, fora: !x.fora }))], ['lixo', 'Remover do combate', tira, true]]);
-  return html`<div class=${'turno' + (vez ? ' vez' : '') + (p.fora ? ' fora' : '')} aria-current=${vez ? 'true' : null}><div class="linha" style="flex-wrap:nowrap"><span class="ini" aria-label="Iniciativa">${p.init === '' ? '–' : p.init}</span>
+  return html`<div class=${'turno' + (vez ? ' vez' : '') + (p.fora ? ' fora' : '')} aria-current=${vez ? 'true' : null}><div class="linha" style="flex-wrap:nowrap"><span class="ini" aria-label="Iniciativa">${p.init === '' ? '–' : p.init}</span>${n && html`<${Selo} r=${n}/>`}
     <button type="button" class="nm" onClick=${() => (n ? espia(n) : mais())}>${p.name}<small>${[p.lado === 'jogador' && 'Jogador', temValor(def) && `${(sis.npc.find((f) => f.k === 'defesa') || {}).l} ${def}`, p.fora && 'fora de combate', !p.fora && metade && (sis.metade || 'metade ou menos')].filter(Boolean).join(', ')}</small></button><${BtIc} n="pontos" rot=${`Ações de ${p.name}`} onClick=${mais}/></div>
     ${pv && html`<div class=${'barra' + (pv[0] <= pv[1] / 4 ? ' fim' : metade ? ' metade' : '')}><i style=${`width:${(100 * pv[0]) / pv[1]}%`}></i></div>
       <div class="dano">${[-5, -1].map((d) => html`<${Bt} k="menos" rot=${`Dano ${-d} em ${p.name}`} onClick=${() => mp((x) => aplica(x, vital, d, vital))}>−${-d}<//>`)}<${Bt} rot=${`${sis.res[0].l} de ${p.name}: ${pv[0]} de ${pv[1]}. Digitar dano ou cura`} onClick=${() => valor(vital, sis.res[0].l)}><span>${pv[0]}<small>/${pv[1]}</small></span><//>${[1, 5].map((d) => html`<${Bt} k="mais" rot=${`Cura ${d} em ${p.name}`} onClick=${() => mp((x) => aplica(x, vital, d, vital))}>+${d}<//>`)}</div>`}

@@ -84,7 +84,7 @@ input[type=range]{width:100%;accent-color:var(--ac);min-height:2.5rem}
 /* linhas de lista */
 .reg{display:flex;align-items:center;border-bottom:1px solid var(--line)}
 .reg>a,.reg>button:first-child{flex:1;min-width:0;display:flex;align-items:center;gap:.75rem;min-height:3.7rem;padding:.5rem 0;text-align:left}
-.reg .mini,.reg .semimg{width:2.7rem;height:2.7rem;object-fit:cover;border-radius:4px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--ac);background:var(--s1)}
+.reg .mini,.reg .semimg{width:2.7rem;height:2.7rem;object-fit:cover;border-radius:4px;flex:none;display:flex;align-items:center;justify-content:center}
 .reg .t{flex:1;min-width:0}
 .reg .t strong{display:block;line-height:1.25;overflow-wrap:anywhere}
 .reg .t small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -102,12 +102,10 @@ input[type=range]{width:100%;accent-color:var(--ac);min-height:2.5rem}
 .marca{display:flex;align-items:center;gap:.8rem;margin:.4rem 0 1.4rem}
 .marca img{width:3.4rem;height:3.4rem;border-radius:4px}
 
-.contas{display:grid;grid-template-columns:repeat(2,1fr);border-top:1px solid var(--line);margin-top:.4rem}
-.contas a{display:flex;align-items:center;gap:.65rem;min-height:3.4rem;border-bottom:1px solid var(--line);padding:0 .3rem}
-.contas a:nth-child(odd){border-right:1px solid var(--line)}
-.contas a:nth-child(even){padding-left:.8rem}
-.contas .ic{color:var(--ac)}
-.contas b{margin-left:auto;padding-right:.6rem;color:var(--mut);font-variant-numeric:lining-nums tabular-nums}
+.contas{display:grid;grid-template-columns:repeat(2,1fr);gap:.7rem;margin-top:.6rem}
+.contas a{display:block;background:var(--s1);border:1px solid var(--line);border-radius:4px;overflow:hidden;padding-bottom:.6rem}
+.contas strong,.contas small{display:block;padding:0 .7rem;line-height:1.25}
+.contas strong{margin-top:.5rem;font-size:1.1rem}
 
 /* estado da cena: losango vazio, meio, cheio, riscado */
 .los{width:.95rem;height:.95rem;flex:none;margin:0 .25rem;transform:rotate(45deg) scale(.8);border:2px solid var(--mut)}
@@ -133,7 +131,7 @@ input[type=range]{width:100%;accent-color:var(--ac);min-height:2.5rem}
 
 /* fichas */
 .ficha>*+*{margin-top:1rem}
-.ficha .foto{width:100%;max-height:19rem;object-fit:contain;background:#0003;border-radius:4px;display:block}
+.ficha img.foto{width:100%;max-height:19rem;object-fit:contain;background:#0003;border-radius:4px;display:block}
 .bloco h3{margin-bottom:.15rem}
 .nums{display:flex;flex-wrap:wrap;gap:1px;background:var(--line);border:1px solid var(--line)}
 .nums div{flex:1 1 5.3rem;background:var(--s1);padding:.4rem .55rem;min-width:min-content}
@@ -245,9 +243,6 @@ input[type=range]{width:100%;accent-color:var(--ac);min-height:2.5rem}
 .rel>.ic:last-child{margin-left:auto}
 .rel .cresce small{overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 
-/* cor por elemento */
-[data-el=sangue]{color:#e0564a!important}[data-el=morte]{color:#a9a39b!important}[data-el=conhecimento]{color:#d3ac54!important}[data-el=energia]{color:#a58bf0!important}[data-el=medo]{color:var(--tx)!important}
-[data-tema=claro] [data-el=sangue]{color:#a32a20!important}[data-tema=claro] [data-el=morte]{color:#55504a!important}[data-tema=claro] [data-el=conhecimento]{color:#74530d!important}[data-tema=claro] [data-el=energia]{color:#5a3bb5!important}
 /* páginas do livro */
 .nolivro{display:flex;align-items:center;gap:.9rem;width:100%;text-align:left;background:var(--s1);border:1px solid var(--line);border-radius:4px;padding:.55rem .8rem .55rem .55rem}
 .nolivro small{display:block;margin-top:.15rem;line-height:1.3}
@@ -261,3 +256,58 @@ input[type=range]{width:100%;accent-color:var(--ac);min-height:2.5rem}
 .leitor-p{margin-top:.7rem}
 img[data-fig=ritual]{background:#fff;object-fit:contain}
 .reg img.mini{object-position:50% 20%}
+
+/* ilustrações do app: quatro tons, que mudam com o elemento */
+.arte{--d1:#efe0c4;--d2:#957449;--d3:#1c1510;--d4:#d9b154;--a1:#4b3926;--a2:#1f1711;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 42%,var(--a1),var(--a2) 78%);overflow:hidden;flex:none}
+.arte svg{width:80%;height:80%;display:block}
+.arte[data-cor=sangue]{--d1:#f3d9cd;--d2:#a04a3c;--d4:#ef6a55;--a1:#54201a;--a2:#1f0d0b;--d3:#1f0d0b}
+.arte[data-cor=morte]{--d1:#e4e2dc;--d2:#7b7a74;--d4:#b9c4b4;--a1:#3b3d3a;--a2:#131413;--d3:#131413}
+.arte[data-cor=conhecimento]{--d1:#f7e8bf;--d2:#a37e35;--d4:#f0c65a;--a1:#54431a;--a2:#1e170a;--d3:#1e170a}
+.arte[data-cor=energia]{--d1:#e9e0ff;--d2:#7a5fc0;--d4:#bd9bff;--a1:#37265f;--a2:#130d24;--d3:#130d24}
+.arte[data-cor=medo]{--d1:#fff;--d2:#8f97a3;--d4:#dfe8f2;--a1:#2d3440;--a2:#0c0e12;--d3:#0c0e12}
+.arte.foto{width:100%;height:13rem;border-radius:4px}
+.arte.foto svg{height:88%}
+.arte.capinha{height:6.4rem}
+.arte.capinha svg{height:84%}
+.mini{width:2.7rem;height:2.7rem;object-fit:cover;object-position:50% 20%;border-radius:4px;flex:none}
+.rel{gap:.75rem}
+.turno .mini{margin-right:.6rem}
+/* galeria de fichas */
+.galeria{display:grid;grid-template-columns:repeat(auto-fill,minmax(9.6rem,1fr));gap:.7rem}
+.galeria .reg{position:relative;display:block;border:1px solid var(--line);border-radius:4px;background:var(--s1);overflow:hidden}
+.galeria .reg>a,.galeria .reg>button:first-child{display:block;width:100%;height:100%;padding:0 0 .6rem}
+.galeria .reg .mini{width:100%;height:auto;aspect-ratio:1/.92;border-radius:0;display:flex}
+.galeria .reg img.mini{display:block}
+.galeria .t{display:block;padding:.5rem .7rem 0}
+.galeria .t small{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.25;margin-top:.1rem}
+.galeria .reg>.btic{position:absolute;right:0;bottom:.15rem;color:var(--ac)}
+.galeria .t{padding-right:2.9rem}
+/* retratos em faixa */
+.faixa{display:flex;gap:.6rem;overflow-x:auto;margin:.4rem -1rem 0;padding:.1rem 1rem .3rem;scrollbar-width:none}
+.faixa::-webkit-scrollbar{display:none}
+.faixa button{flex:0 0 6.4rem;text-align:left;font-size:1rem;line-height:1.2}
+.faixa .retrato{width:6.4rem;height:6.4rem;object-fit:cover;object-position:50% 20%;border-radius:4px;display:flex;margin-bottom:.3rem}
+.faixa span:last-child{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+/* números da ficha */
+.chaves,.atrib{display:flex;gap:.5rem}
+.chaves>div{flex:1;background:var(--s1);border:1px solid var(--ac);border-radius:4px;text-align:center;padding:.45rem .2rem}
+.chaves b{display:block;font:600 1.9rem/1 var(--fg);color:var(--ac)}
+.chaves span,.atrib span{font-size:.88rem;color:var(--mut)}
+.atrib{gap:.35rem}
+.atrib>div{flex:1;background:var(--s1);border:1px solid var(--line);border-radius:4px;text-align:center;padding:.3rem 0}
+.atrib span{display:block;line-height:1.1}
+.atrib b{font-size:1.25rem}
+.dobra{border-top:1px solid var(--line)}
+.ficha>.dobra+.dobra{margin-top:0}
+.dobra summary{display:flex;align-items:center;min-height:2.9rem;font-weight:700;color:var(--ac);cursor:pointer;list-style:none}
+.dobra summary::-webkit-details-marker{display:none}
+.dobra summary span{flex:1}
+.dobra[open] summary .ic{transform:rotate(180deg)}
+.dobra>*:not(summary){margin-bottom:.8rem}
+/* caderno */
+.nt{display:flex;align-items:center}
+.nt>button:first-child{flex:1;min-width:0;display:flex;align-items:center;gap:.65rem;min-height:3.1rem;padding:.3rem 0;text-align:left}
+.nt small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nt .cresce{overflow:hidden}
+.nt.sec{color:var(--ac);font-weight:700}
+.nt.mais{gap:.65rem;min-height:2.9rem;color:var(--mut);width:100%}

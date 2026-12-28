@@ -1,6 +1,7 @@
 // Componentes compartilhados
 import { html, useState, useEffect, useRef, useLayoutEffect } from './preact.js';
 import * as N from './core.js';
+import { Arte } from './arte.js';
 
 const P = {
   volta: 'M15 5l-7 7 7 7', busca: 'M10.5 17a6.5 6.5 0 100-13 6.5 6.5 0 000 13zM15.5 15.5L20 20', mais: 'M12 5v14M5 12h14', x: 'M6 6l12 12M18 6L6 18',
@@ -14,6 +15,7 @@ const P = {
   ritual: 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 5l6 10.500H6z', poder: 'M13 3L5 14h6l-1 7 8-11h-6z', classe: 'M12 3l7 3v6c0 4.500-3 7.500-7 9-4-1.500-7-4.500-7-9V6zM9 12l2 2 4-4', livro: 'M4 5c3-1 6-.5 8 1 2-1.500 5-2 8-1v14c-3-1-6-.5-8 1-2-1.500-5-2-8-1zM12 6v14',
   item: 'M8 11a4 4 0 100-8 4 4 0 000 8zM11 10l9 9M16 15l2-2M18.500 17.500l2-2', rule: 'M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7', encounter: 'M5 4l11 11M19 4L8 15M13 18l5-5M11 18l-5-5M17 17l3 3M7 17l-3 3',
   map: 'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14', cima: 'M6 15l6-6 6 6', baixo: 'M6 9l6 6 6-6', dir: 'M9 5l7 7-7 7', certo: 'M5 13l4 4L19 7', alca: 'M8 7v.01M8 12v.01M8 17v.01M15 7v.01M15 12v.01M15 17v.01',
+  grade: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', linhas: 'M4 6h16M4 12h16M4 18h16', caderno: 'M7 3h12v18H7zM4 7h5M4 12h5M4 17h5M12 8h4M12 12h4',
   desfaz: 'M9 7L4 12l5 5M4 12h10a6 6 0 010 12', refaz: 'M15 7l5 5-5 5M20 12H10a6 6 0 000 12', gira: 'M20 12a8 8 0 11-2.500-5.800M20 3v5h-5', envia: 'M4 12l16-8-6 16-3-6z', tela: 'M3 5h18v12H3zM9 21h6M12 17v4', baixa: 'M12 4v11M7 11l5 5 5-5M5 20h14', camera: 'M4 8h4l1.500-3h5L16 8h4v11H4zM12 16.500a3.500 3.500 0 100-7 3.500 3.500 0 000 7z', chave: 'M8 11a4 4 0 100-8 4 4 0 000 8zM11 10l9 9M16 15l2-2',
 };
 export const Ic = ({ n, t = 22 }) => html`<svg class="ic" width=${t} height=${t} viewBox="0 0 24 24" aria-hidden="true"><path d=${P[n] || P.painel} /></svg>`;
@@ -23,34 +25,14 @@ const ABA_REGRA = { Ritual: 'ritual', Poder: 'poder', Classe: 'classe', Trilha: 
 export const icDe = (r) => (r.t === 'npc' && r.kind === 'criatura' ? 'criatura' : r.t === 'rule' ? ABA_REGRA[r.kind] || 'rule' : r.t);
 export const baseDe = (aba) => (aba === 'criatura' ? 'npc' : ['ritual', 'poder', 'classe'].includes(aba) ? 'rule' : aba);
 
-/** Ícones por tipo de item e cor por elemento, desenhados para este app. */
-const DESENHO = {
-  corte: 'M20 4l-1 5L9 19l-4-4L15 5zM4 14l6 6M7 17l-3 3', impacto: 'M12 4h8v6h-8zM12 8L4 19M8 20l-4-3', disparo: 'M7 3c9 2 12 9 14 14M7 3l14 14M4 20L16 8M12 8h4v4M4 20l1-4M4 20l4-1',
-  fogo: 'M3 8h17v4h-8l-1 3H8l-1 5H3l2-8H3zM16 8V6', pesada: 'M2 9h16v5H2zM18 7h3v9h-3zM7 14l-1 5h3l1-5M12 14l3 5M5 9V6h4v3', Munição: 'M6 20V10c0-3 1-5 2-6 1 1 2 3 2 6v10zM14 20V10c0-3 1-5 2-6 1 1 2 3 2 6v10zM6 16h4M14 16h4',
-  Proteção: 'M12 3l8 3v5c0 5-4 8-8 10-4-2-8-5-8-10V6zM12 3v18', Acessório: 'M4 8h16v12H4zM9 8V5h6v3M4 13h16M12 12v3', Explosivo: 'M11 21a7 7 0 100-14 7 7 0 000 14zM14 8l2-3 3 1M19 6l2-2M11 11a3 3 0 00-3 3',
-  'Item operacional': 'M14 7a4 4 0 015-4l-2.500 2.500 2 2L21 5a4 4 0 01-5 5L7 20l-3-3 10-9z', 'Item paranormal': 'M12 3l2.500 6.500L21 12l-6.500 2.500L12 21l-2.500-6.500L3 12l6.500-2.500z', 'Item amaldiçoado': 'M12 3c5 0 8 3 8 8 0 3-1 4-3 5v4H7v-4c-2-1-3-2-3-5 0-5 3-8 8-8zM9 11v1M15 11v1M10 20v-3M14 20v-3',
-  Modificação: 'M12 15a3 3 0 100-6 3 3 0 000 6zM12 3v3M12 18v3M3 12h3M18 12h3M5.500 5.500l2 2M16.500 16.500l2 2M18.500 5.500l-2 2M7.500 16.500l-2 2', Maldição: 'M3 12s4-6 9-6 9 6 9 6-4 6-9 6-9-6-9-6zM12 8v8M12 18v3M7 17l-1 3M17 17l1 3', Documento: 'M6 3h9l4 4v14H6zM9 11h7M9 15h7M9 7h3',
-};
-function desenhoDe(r) {
-  if (r.t !== 'item' || !r.stats) return '';
-  const { tipo } = r.stats, g = `${r.tags || ''}`;
-  if (tipo !== 'Arma') return DESENHO[tipo] || '';
-  if (/pesada/.test(g)) return DESENHO.pesada;
-  if (/fogo/.test(g) || r.stats.tdano === 'Balístico') return DESENHO.fogo;
-  if (/disparo/.test(g)) return DESENHO.disparo;
-  return r.stats.tdano === 'Impacto' ? DESENHO.impacto : DESENHO.corte;
-}
 /** Figura tirada do PDF do mestre. */
 export function Fig({ r, k }) {
   const id = N.figDe(r), [u, setU] = useState('');
   useEffect(() => { let v = true; setU(''); if (id) N.urlFig(id).then((x) => v && setU(x)); return () => { v = false; }; }, [id]);
   return html`<img class=${k} src=${u || 'data:,'} alt=${k === 'mini' ? '' : r.title} data-fig=${r.t === 'rule' && r.kind === 'Ritual' ? 'ritual' : null}/>`;
 }
-export function Selo({ r }) {
-  if (N.figDe(r)) return html`<${Fig} r=${r} k="mini"/>`;
-  const d = desenhoDe(r), el = r.stats && r.stats.elemento;
-  return html`<span class="semimg" data-el=${el ? N.semAcento(el) : null}>${d ? html`<svg class="ic" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d=${d}/></svg>` : html`<${Ic} n=${icDe(r)}/>`}</span>`;
-}
+/** Retrato da ficha: a foto do mestre, a figura do PDF dele ou o desenho do app. */
+export const Selo = ({ r, k = 'mini' }) => (r.img ? html`<${Foto} id=${r.img} k=${k} alt=${k === 'mini' ? '' : r.title}/>` : N.figDe(r) ? html`<${Fig} r=${r} k=${k}/>` : html`<${Arte} r=${r} k=${k}/>`);
 export const TIPOS = {
   scene: { um: 'Cena', varios: 'Cenas', nova: 'Nova cena' }, npc: { um: 'NPC', varios: 'NPCs', nova: 'Novo NPC' }, criatura: { um: 'Criatura', varios: 'Criaturas', nova: 'Nova criatura' },
   place: { um: 'Local', varios: 'Locais', nova: 'Novo local' }, item: { um: 'Item', varios: 'Itens', nova: 'Novo item' },

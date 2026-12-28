@@ -29,6 +29,7 @@ const VAZIOS = {
   rule: { title: '', kind: 'Regra', stats: {}, summary: '', ref: '', fav: false, tags: '' },
   encounter: { title: '', objective: '', terrain: '', place: '', parts: [], rewards: '', notes: '', combat: null, results: [], tags: '' },
   map: { title: '', cols: 14, rows: 18, grid: 'quadrada', snap: true, scaleTxt: '1,5 m', bg: '', bgOp: 1, els: [], tags: '' },
+  note: { title: '', text: '', parent: '', folder: false, closed: false, order: 0 },
   link: { a: '', b: '' },
 };
 export const TIPOS_REG = Object.keys(VAZIOS);
@@ -282,6 +283,7 @@ export function exclui(id) {
       if (r.parts.some((p) => p.npc === id)) muda(r.id, { parts: r.parts.map((p) => (p.npc === id ? { ...p, npc: '' } : p)) });
     }
     if (r.t === 'map' && r.els.some((e) => e.ref === id)) muda(r.id, { els: r.els.map((e) => (e.ref === id ? { ...e, ref: '', name: e.name || nome } : e)) });
+    if (r.t === 'note' && r.parent === id) muda(r.id, { parent: eu.parent || '' });
     if (r.t === 'session' && r.chapter === id) muda(r.id, { chapter: '' });
     if (r.t === 'scene' && r.session === id) muda(r.id, { session: '' });
   }
