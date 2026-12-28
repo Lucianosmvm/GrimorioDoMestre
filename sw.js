@@ -1,7 +1,7 @@
 // Guarda o app no aparelho para abrir sem internet.
 // Ao alterar qualquer arquivo, aumente este número para os celulares receberem a versão nova.
-const VERSAO = 'grimorio-6';
-const ARQS = ['./', 'index.html', 'style.css', 'fonts.css', 'app.js', 'core.js', 'systems.js', 'ui.js', 'fichas.js', 'jogo.js', 'telas.js', 'mapa.js', 'mapa-desenho.js', 'arquivos.js', 'pdf.js', 'pdf-larguras.js', 'exemplo.js', 'livros.dat', 'livro-pdf.js', 'arte.js', 'desenhos.js', 'desenhos-mapa.js', 'caderno.js', 'figuras.js', 'pdfjs.mjs', 'pdfjs-worker.mjs', 'preact.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable.png'];
+const VERSAO = 'grimorio-7';
+const ARQS = ['./', 'index.html', 'style.css', 'fonts.css', 'app.js', 'core.js', 'systems.js', 'ui.js', 'fichas.js', 'jogo.js', 'telas.js', 'mapa.js', 'mapa-desenho.js', 'arquivos.js', 'pdf.js', 'pdf-larguras.js', 'exemplo.js', 'mesa.js', 'ferramentas.js', 'livros.dat', 'livro-pdf.js', 'figuras.js', 'pdfjs.mjs', 'pdfjs-worker.mjs', 'preact.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSAO).then((c) => c.addAll(ARQS.map((a) => new Request(a, { cache: 'reload' })))).then(() => { if (!self.registration.active) return self.skipWaiting(); return undefined; }));
 });

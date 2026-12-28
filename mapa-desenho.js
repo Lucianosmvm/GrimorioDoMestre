@@ -15,6 +15,11 @@ export const SIMBOLOS = {
   circulo: ['Círculo ritual', 'M50 6A44 44 0 1 0 50 94A44 44 0 1 0 50 6ZM50 16L80 68H20ZM50 84L20 32H80Z'], mancha: ['Mancha', 'M46 22C58 16 60 30 70 32C86 34 88 52 76 58C74 74 60 72 52 80C42 88 30 76 30 66C14 64 12 46 26 42C28 30 36 28 46 22ZM84 74A5 5 0 1 0 84 84A5 5 0 1 0 84 74ZM16 20A4 4 0 1 0 16 28A4 4 0 1 0 16 20Z', 1],
   corpo: ['Corpo', 'M50 10A11 11 0 1 0 50 32A11 11 0 1 0 50 10ZM50 32V64M50 42L22 54M50 42L78 50M50 64L32 90M50 64L70 88'], vela: ['Vela', 'M38 46H62V88H38ZM50 46V36M50 10C58 22 60 28 50 36C40 28 42 22 50 10Z'],
   pc: ['Computador', 'M14 16H86V64H14ZM40 64V78M60 64V78M28 82H72M24 26H76V54H24Z'], pia: ['Pia', 'M14 14H86V86H14ZM50 32A20 20 0 1 0 50 74A20 20 0 1 0 50 32ZM50 14V42'], vaso: ['Vaso sanitário', 'M28 8H72V30H28ZM50 30C74 30 76 60 66 78C60 90 40 90 34 78C24 60 26 30 50 30Z'],
+  tesouro: ['Tesouro', 'M12 38h76v48H12ZM12 38c0-16 17-26 38-26s38 10 38 26M44 52h12v16H44Z'], chave: ['Chave', 'M30 50a18 18 0 1 0 0 .1M44 38L86 12M70 22l10 12M56 30l8 10'],
+  portal: ['Portal', 'M22 92V42a28 28 0 0 1 56 0v50M34 92V46a16 16 0 0 1 32 0v46'], tenda: ['Tenda', 'M50 12L94 88H6ZM50 44L72 88H28Z'],
+  ponte: ['Ponte', 'M4 70c16-24 76-24 92 0M12 70v18M50 58v30M88 70v18M4 82h92'], bandeira: ['Bandeira', 'M26 96V8M26 12h52l-12 14 12 14H26'],
+  caveira: ['Caveira', 'M50 8a30 26 0 0 1 30 26c0 12-6 18-12 22v14H32V56C26 52 20 46 20 34A30 26 0 0 1 50 8ZM38 40h.1M62 40h.1M42 70v-8M50 70v-8M58 70v-8'],
+  armadilha: ['Armadilha', 'M10 86l14-34 12 22 14-40 14 40 12-22 14 34ZM6 90h88'], fogueira2: ['Acampamento', 'M50 8L92 88H8ZM50 34L74 88H26M38 74h24'],
   carro: ['Carro', 'M28 6Q50 0 72 6L78 30V88Q50 100 22 88V30ZM30 34H70L66 48H34ZM32 80H68L64 70H36Z'], cerca: ['Cerca', 'M5 40H95M5 60H95M15 28V74M38 28V74M62 28V74M85 28V74'], grade: ['Grade', 'M10 10H90V90H10ZM30 10V90M50 10V90M70 10V90M10 50H90'],
 };
 export const MARCAS = { npc: ['NPC', 'N', '#2f5d8a'], criatura: ['Criatura', 'C', '#9b2f2f'], item: ['Item', 'I', '#8a6410'], pista: ['Pista', '?', '#6b3a86'], armadilha: ['Armadilha', '!', '#a8480f'], local: ['Local', 'L', '#3a642b'] };
@@ -46,7 +51,7 @@ const dentroDe = (e, a) => { const [x, y, X, Y] = caixa(e), f = 0.05; return x >
 export function desenha(g, m, { px, modo = 'mestre', fundo = null, papel = false, sel = null, segredos = true, nomeDe = () => '' }) {
   const cor = papel ? PAPEL : TELA, [W, H] = dims(m);
   const publico = modo === 'jogadores';
-  const veus = m.els.filter((e) => e.t === 'area' && e.hid);
+  const veus = m.els.filter((e) => (e.t === 'area' && e.hid) || (e.t === 'fog' && !e.revealed));
   const els = publico ? m.els.filter((e) => !oculto(e) && !veus.some((a) => dentroDe(e, a))) : segredos ? m.els : m.els.filter((e) => !oculto(e));
   const q = (t) => els.filter((e) => e.t === t);
   g.save();
@@ -71,6 +76,10 @@ export function desenha(g, m, { px, modo = 'mestre', fundo = null, papel = false
     if (e.hid) { g.fillStyle = 'rgba(123,63,160,.2)'; g.fillRect(e.x, e.y, e.w, e.h); }
     g.strokeStyle = e.hid ? cor.seg : 'rgba(60,40,20,.55)'; g.lineWidth = 0.07; g.setLineDash([0.28, 0.2]); g.strokeRect(e.x, e.y, e.w, e.h); g.setLineDash([]);
   });
+  if (!publico) q('fog').forEach((e) => {
+    g.fillStyle = e.revealed ? 'rgba(90,120,90,.14)' : 'rgba(40,36,60,.45)'; g.fillRect(e.x, e.y, e.w, e.h);
+    g.strokeStyle = e.revealed ? '#5a7a5a' : cor.seg; g.lineWidth = 0.07; g.setLineDash([0.28, 0.2]); g.strokeRect(e.x, e.y, e.w, e.h); g.setLineDash([]);
+  });
   // grade
   g.strokeStyle = cor.grade; g.lineWidth = Math.max(0.02, 0.7 / px);
   g.beginPath();
@@ -89,7 +98,7 @@ export function desenha(g, m, { px, modo = 'mestre', fundo = null, papel = false
   q('sym').forEach((e) => { if (SIMBOLOS[e.k]) gira(g, e, () => { const z = e.z || 1; g.scale(z / 100, z / 100); g.translate(-50, -50); const cc = oculto(e) ? cor.seg : cor.parede; g.lineJoin = g.lineCap = 'round'; g.lineWidth = 5; g.strokeStyle = cc; if (SIMBOLOS[e.k][2]) { g.fillStyle = cc; g.fill(p2d(e.k)); } g.stroke(p2d(e.k)); }); });
   g.textAlign = 'center'; g.textBaseline = 'middle';
   const letra = (t, x, y, z, c, peso = 700) => { g.save(); g.translate(x, y); g.scale(1 / 50, 1 / 50); g.font = `${peso} ${z * 50}px 'Alegreya Sans',sans-serif`; g.lineJoin = 'round'; g.lineWidth = z * 9; g.strokeStyle = 'rgba(255,255,255,.85)'; g.strokeText(t, 0, 0); g.fillStyle = c; g.fillText(t, 0, 0); g.restore(); };
-  ['room', 'hall', 'area'].forEach((t) => q(t).forEach((e) => { if (e.name && (!publico || e.pub)) letra(e.name, e.x + e.w / 2, e.y + (e.h > 1.6 ? 0.55 : e.h / 2), 0.52, oculto(e) ? cor.seg : cor.txt); }));
+  ['room', 'hall', 'area', 'fog'].forEach((t) => q(t).forEach((e) => { if (e.name && (t !== 'fog' || !publico) && (!publico || e.pub)) letra(e.name, e.x + e.w / 2, e.y + (e.h > 1.6 ? 0.55 : e.h / 2), 0.52, oculto(e) ? cor.seg : cor.txt); }));
   q('text').forEach((e) => letra(e.text || '', e.x, e.y, e.z || 0.6, oculto(e) ? cor.seg : cor.txt));
   q('mark').forEach((e) => {
     const [, L, c] = MARCAS[e.k] || MARCAS.pista;
@@ -98,7 +107,7 @@ export function desenha(g, m, { px, modo = 'mestre', fundo = null, papel = false
     const n = publico ? '' : nomeDe(e); if (n) letra(n, e.x, e.y + 0.63, 0.34, c);
   });
   // áreas ainda não reveladas: tapadas por último, sem deixar rastro
-  if (publico) { g.fillStyle = cor.fora; veus.forEach((e) => g.fillRect(e.x + PAR / 2, e.y + PAR / 2, e.w - PAR, e.h - PAR)); }
+  if (publico) { g.fillStyle = cor.fora; veus.forEach((e) => (e.t === 'fog' ? g.fillRect(e.x, e.y, e.w, e.h) : g.fillRect(e.x + PAR / 2, e.y + PAR / 2, e.w - PAR, e.h - PAR))); }
   if (sel) realce(g, sel, px);
   g.restore();
 }
@@ -123,7 +132,7 @@ function realce(g, e, px) {
 const distSeg = (x, y, x1, y1, x2, y2) => { const dx = x2 - x1, dy = y2 - y1, n = dx * dx + dy * dy; const t = n ? Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / n)) : 0; return [Math.hypot(x - x1 - t * dx, y - y1 - t * dy), x1 + t * dx, y1 + t * dy]; };
 /** Acha o elemento sob o dedo, do que está por cima para o que está por baixo. */
 export function toca(m, x, y, folga = 0.3, segredos = true) {
-  const niveis = [['mark', 'text'], ['door', 'window', 'sym'], ['wall'], ['area'], ['room', 'hall']];
+  const niveis = [['mark', 'text'], ['door', 'window', 'sym'], ['wall'], ['fog', 'area'], ['room', 'hall']];
   for (const n of niveis) for (const e of [...m.els].reverse()) {
     if (!n.includes(e.t) || (!segredos && oculto(e))) continue;
     if (e.t === 'wall') { if (distSeg(x, y, e.x1, e.y1, e.x2, e.y2)[0] < 0.15 + folga) return e; }

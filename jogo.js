@@ -1,11 +1,12 @@
 // História (capítulos, sessões, cenas), modo sessão e combate
-import { html, useState } from './preact.js';
+import { html, useState, useEffect } from './preact.js';
 import * as N from './core.js';
 import { sistema, temValor } from './systems.js';
-import { Ic, Selo, icDe, TIPOS, tipoDe, Bt, BtIc, Ir, Chip, Vazio, Topo, Abas, Campo, Escolha, menu, pergunta, pedeTexto, Ordena, reordena, entrega, nomeArq, useTelaAcesa, Estrela } from './ui.js';
+import { Ic, icDe, TIPOS, tipoDe, Bt, BtIc, Ir, Chip, Vazio, Topo, Abas, Campo, Escolha, menu, pergunta, pedeTexto, Ordena, reordena, entrega, nomeArq, useTelaAcesa, Estrela, Mini } from './ui.js';
 import { espia, escolhe, novaFicha, abreBusca, Pistas, nomeStatus, STATUS, confirmaExclui, abreLigar } from './fichas.js';
 import { apresentar, Miniatura } from './mapa.js';
 import { pdfResumo } from './arquivos.js';
+import { ResumoMesa, RelogioLinha, registraDiario, abreCondicao } from './mesa.js';
 
 const cenasDe = (c, s) => N.lista('scene', c).filter((x) => x.session === s).sort(N.porOrdem);
 const sessoesDe = (c, k) => N.lista('session', c).filter((x) => x.chapter === k).sort(N.porOrdem);
@@ -16,7 +17,7 @@ export function Historia({ c }) {
   const camp = N.pega(c), caps = N.lista('chapter', c).sort(N.porOrdem), soltas = cenasDe(c, ''), sessSoltas = sessoesDe(c, '');
   const vazia = !caps.length && !soltas.length && !sessSoltas.length;
   const novoCap = async () => { const t = await pedeTexto({ titulo: 'Novo capítulo', rotulo: 'Título' }); if (t) N.cria('chapter', { c, title: t, order: caps.length }); };
-  return html`<${Topo} titulo="História" sub=${camp.name} volta=${`#/c/${c}`}><${BtIc} n="busca" rot="Buscar na campanha" onClick=${() => abreBusca(c)}/><//>
+  return html`<${Topo} titulo="História" sub=${camp.name} volta=${`#/c/${c}`}><${Bt} ic="busca" k="liso" onClick=${() => abreBusca(c)}>Buscar<//><//>
     <main><div class="linha"><${Bt} ic="mais" k="forte" onClick=${novoCap}>Novo capítulo<//><${Bt} onClick=${() => novaSessao(c, '')}>Sessão<//><${Bt} onClick=${() => novaCena(c, '')}>Cena avulsa<//></div>
       ${vazia ? html`<${Vazio}>A história se organiza em capítulos, sessões e cenas. Comece por um capítulo, ou crie uma cena avulsa e encaixe depois.<//>` : html`<div class="legenda">${STATUS.map(([k, l]) => html`<span><${Losango} s=${k}/>${l}</span>`)}</div>`}
       ${caps.length > 1 && html`<${Ordena} itens=${caps} rotulo=${(r) => r.title} move=${(a, b) => reordena(caps, a, b)} linha=${(k) => html`<a href=${`#cap-${k.id}`} onClick=${(e) => { e.preventDefault(); document.getElementById('cap-' + k.id).scrollIntoView({ block: 'start' }); }}><strong>${k.title}</strong></a>`}/>`}
@@ -36,7 +37,7 @@ const novaCena = (c, s) => novaFicha(c, 'scene', { session: s, order: cenasDe(c,
 async function novaSessao(c, k) { const t = await pedeTexto({ titulo: 'Nova sessão', rotulo: 'Título', valor: `Sessão ${N.lista('session', c).length + 1}` }); if (t) return N.cria('session', { c, title: t, chapter: k, order: sessoesDe(c, k).length }); return null; }
 const menuCap = (k) => menu(k.title, [['lapis', 'Editar', () => N.abre(() => { const r = N.pega(k.id); return r && html`<${Campo} rotulo="Título" v=${r.title} set=${(v) => N.muda(k.id, { title: v })}/><${Campo} longo rotulo="Notas do capítulo" v=${r.notes} set=${(v) => N.muda(k.id, { notes: v })}/>`; }, { titulo: 'Capítulo' })],
   ['lixo', 'Excluir capítulo', async () => { if (await pergunta({ titulo: `Excluir “${k.title}”?`, texto: 'As sessões e cenas continuam, sem capítulo.', ok: 'Excluir', perigo: true })) N.exclui(k.id); }, true]]);
-const menuSessao = (s) => menu(s.title, [['sessao', 'Conduzir esta sessão', () => comeca(s)], ['lapis', 'Data, resumo e pendências', () => editaSessao(s.id)], ['baixa', 'Resumo em PDF', () => opcoesPdf(s.c, s.id)],
+const menuSessao = (s) => menu(s.title, [['sessao', 'Conduzir esta sessão', () => comecaSessao(s)], ['lapis', 'Data, resumo e pendências', () => editaSessao(s.id)], ['baixa', 'Resumo em PDF', () => opcoesPdf(s.c, s.id)],
   ['lixo', 'Excluir sessão', async () => { if (await pergunta({ titulo: `Excluir “${s.title}”?`, texto: 'As cenas continuam, como cenas avulsas. O resumo e as anotações da sessão serão apagados.', ok: 'Excluir', perigo: true })) N.exclui(s.id); }, true]]);
 export function editaSessao(id) {
   N.abre(() => {
@@ -58,7 +59,7 @@ export function opcoesPdf(c, s) {
 }
 
 /* ───────── Modo sessão ───────── */
-function comeca(s) {
+export function comecaSessao(s) {
   const l = cenasDe(s.c, s.id), prox = l.find((x) => x.status !== 'jogada' && x.status !== 'pulada') || l[0];
   N.muda(s.c, { live: { s: s.id, sc: prox ? prox.id : '' } });
   if (!s.date) N.muda(s.id, { date: N.hoje() });
@@ -70,9 +71,9 @@ export function Sessao({ c }) {
 }
 function EscolheSessao({ c, camp }) {
   const l = N.lista('session', c).sort((a, b) => a.done - b.done || a.order - b.order);
-  return html`<${Topo} titulo="Sessão" sub=${camp.name} volta=${`#/c/${c}`}/><main><h1>Qual sessão vamos jogar?</h1><p class="sub">O modo sessão mostra só a cena atual e o que está ligado a ela.</p>
-    <div style="margin:1rem 0">${l.map((s) => html`<button type="button" class="rel" onClick=${() => comeca(s)}><${Ic} n="sessao"/><span class="cresce">${s.title}<small>${N.plural(cenasDe(c, s.id).length, 'cena', 'cenas')}${s.done ? ', encerrada' : ''}</small></span></button>`)}</div>
-    <${Bt} ic="mais" k=${l.length ? '' : 'forte'} onClick=${async () => { const s = await novaSessao(c, ''); if (s) comeca(s); }}>Nova sessão<//></main><${Abas} c=${c} atual="sessao"/>`;
+  return html`<${Topo} titulo="Sessão" sub=${camp.name} volta=${`#/c/${c}`}><${Bt} ic="busca" k="liso" onClick=${() => abreBusca(c)}>Buscar<//><//><main><h1>Qual sessão vamos jogar?</h1><p class="sub">O modo sessão mostra só a cena atual e o que está ligado a ela.</p>
+    <div style="margin:1rem 0">${l.map((s) => html`<button type="button" class="rel" onClick=${() => comecaSessao(s)}><${Ic} n="sessao"/><span class="cresce">${s.title}<small>${N.plural(cenasDe(c, s.id).length, 'cena', 'cenas')}${s.done ? ', encerrada' : ''}</small></span></button>`)}</div>
+    <${Bt} ic="mais" k=${l.length ? '' : 'forte'} onClick=${async () => { const s = await novaSessao(c, ''); if (s) comecaSessao(s); }}>Nova sessão<//></main><${Abas} c=${c} atual="sessao"/>`;
 }
 function Conduz({ camp, s }) {
   const c = camp.id, cenas = cenasDe(c, s.id), sc = N.pega(camp.live.sc), i = cenas.findIndex((x) => x.id === camp.live.sc);
@@ -89,12 +90,25 @@ function Conduz({ camp, s }) {
   const encerra = () => N.abre(function F() {
     const a = N.pega(s.id), [r, setR] = useState([a.summary, a.log.map((x) => x.t).join('\n')].filter(Boolean).join('\n')), [p, setP] = useState(a.pending), [d, setD] = useState(camp.next && camp.next > N.hoje() ? camp.next : '');
     return html`<${Campo} longo rotulo="O que aconteceu" v=${r} set=${setR} dica="Veio das suas anotações. Ajuste se quiser."/><${Campo} longo rotulo="Pendências para a próxima" v=${p} set=${setP}/><${Campo} tipo="date" rotulo="Próxima sessão" v=${d} set=${setD}/>
-      <div class="linha fim"><${Bt} onClick=${() => N.fecha()}>Continuar jogando<//><${Bt} k="forte" onClick=${() => { N.muda(s.id, { summary: r, pending: p, done: true, date: a.date || N.hoje(), log: [] }); N.muda(c, { live: null, next: d }); N.vai(`#/c/${c}`); N.avisar('Sessão encerrada. O resumo ficou guardado nela.'); }}>Encerrar sessão<//></div>`;
+      <div class="linha fim"><${Bt} onClick=${() => N.fecha()}>Continuar jogando<//><${Bt} k="forte" onClick=${() => {
+      N.muda(s.id, { summary: r, pending: p, done: true, date: a.date || N.hoje(), log: [] });
+      registraDiario(c, 'Sessão', `${a.title} encerrada`, [r, p && `Pendências: ${p}`].filter(Boolean).join('\n'));
+      p.split('\n').map((x) => x.trim()).filter(Boolean).forEach((x) => registraDiario(c, 'Pendência', x));
+      const relogios = N.lista('clock', c).filter((x) => x.done < x.seg);
+      const proxSes = N.lista('session', c).filter((x) => !x.done && x.id !== s.id).sort(N.porOrdem)[0];
+      const prep = [p && `Pendências: ${p}`, relogios.length && `Relógios andando: ${relogios.map((x) => `${x.title} (${x.done}/${x.seg})`).join('; ')}`].filter(Boolean).join('\n');
+      if (proxSes && prep) N.muda(proxSes.id, { pending: [proxSes.pending, prep].filter(Boolean).join('\n') });
+      N.muda(c, { live: null, next: d }); N.vai(`#/c/${c}`);
+      N.avisar(proxSes ? `Sessão encerrada. Resumo no diário e preparação guardada em ${proxSes.title}.` : 'Sessão encerrada. O resumo ficou no diário e na sessão.');
+    }}>Encerrar sessão<//></div>`;
   }, { titulo: 'Encerrar sessão' });
   const regras = N.lista('rule', c).filter((r) => r.fav).sort(N.porTitulo);
-  return html`<${Topo} titulo=${s.title} sub=${camp.name} volta=${`#/c/${c}`}><${BtIc} n="busca" rot="Buscar na campanha" onClick=${() => abreBusca(c, true)}/><${BtIc} n="caderno" rot="Caderno" onClick=${() => N.vai(`#/c/${c}/caderno`)}/><${Bt} k="liso" onClick=${encerra}>Encerrar<//><//>
+  return html`<${Topo} titulo=${s.title} sub=${camp.name} volta=${`#/c/${c}`}><${Bt} ic="busca" k="liso" onClick=${() => abreBusca(c, true)}>Buscar<//><${Bt} ic="classe" k="liso" onClick=${() => N.vai(`#/c/${c}/escudo`)}>Escudo<//><${Bt} k="liso" onClick=${encerra}>Encerrar<//><//>
     <main class="jogo">${sc ? html`<${CenaJogo} r=${sc} c=${c} trocar=${escolheCena}/>` : html`<div><h1>Sem cena aberta</h1><p class="sub">Dá para jogar só com anotações, ou abrir uma cena.</p><div class="linha" style="margin-top:.8rem"><${Bt} onClick=${escolheCena}>Escolher cena<//><${Bt} ic="mais" onClick=${async () => { const t = await pedeTexto({ titulo: 'Nova cena', rotulo: 'Título' }); if (t) vaiCena(N.cria('scene', { c, title: t, session: s.id, order: cenas.length, status: 'preparada' }).id); }}>Improvisar cena<//></div></div>`}
-      ${regras.length > 0 && html`<div><h3>Regras favoritas</h3><div class="chips" style="margin-top:.4rem">${regras.map((r) => html`<${Chip} onClick=${() => espia(r)}><${Estrela} on t="17"/>${r.title}<//>`)}</div></div>`}
+      <div class="linha"><${Bt} ic="poder" onClick=${() => N.vai(`#/c/${c}/geradores`)}>Geradores<//><${Bt} ic="ritual" onClick=${() => N.vai(`#/c/${c}/relogios`)}>Relógios<//><${Bt} ic="historia" onClick=${() => N.vai(`#/c/${c}/diario`)}>Diário<//></div>
+      ${N.lista('clock', c).some((x) => x.done < x.seg) && html`<div><h3>Ameaças andando</h3>${N.lista('clock', c).filter((x) => x.done < x.seg).slice(0, 3).map((x) => html`<${RelogioLinha} r=${x}/>`)} </div>`}
+      <${ResumoMesa} camp=${camp} compacto/>
+      ${regras.length > 0 && html`<div><h3>Regras favoritas</h3><div class="chips" style="margin-top:.4rem">${regras.map((r) => html`<${Chip} onClick=${() => espia(r)}><${Mini} r=${r}/>${r.title}<//>`)}</div></div>`}
       ${s.log.length > 0 && html`<div><button type="button" class="rel" aria-expanded=${verLog} onClick=${() => setVerLog(!verLog)}><span class="cresce">${N.plural(s.log.length, 'anotação', 'anotações')} nesta sessão</span><${Ic} n=${verLog ? 'cima' : 'baixo'}/></button>${verLog && html`<${Log} s=${s}/>`}</div>`}
     </main>
     <div class="nota">${prox && html`<div class="prox"><${Bt} onClick=${() => { if (sc && sc.session === s.id) N.muda(sc.id, { status: 'jogada' }); vaiCena(prox.id); }}><span>Próxima cena: ${prox.title}</span><${Ic} n="dir"/><//></div>`}
@@ -113,7 +127,7 @@ function CenaJogo({ r, c, trocar }) {
     ${r.counters.length > 0 && html`<div><h3>Contadores</h3>${r.counters.map((k) => { const m = (d) => N.muda(r.id, (a) => ({ counters: a.counters.map((x) => (x.id === k.id ? { ...x, n: Math.max(0, x.max ? Math.min(x.max, x.n + d) : x.n + d) } : x)) }));
     return html`<div class=${'cont' + (k.max && k.n >= k.max ? ' cheio' : '')} key=${k.id}><span class="cresce">${k.l || 'Contador'}</span><${Bt} rot=${`Diminuir ${k.l}`} onClick=${() => m(-1)}>−<//><b>${k.n}${k.max ? `/${k.max}` : ''}</b><${Bt} rot=${`Aumentar ${k.l}`} onClick=${() => m(1)}>+<//></div>`; })}</div>`}
     ${r.clues.some((x) => x.t) && html`<div><h3>Pistas</h3><${Pistas} r=${r}/></div>`}
-    ${fichas.length > 0 && html`<div><h3>Nesta cena</h3><div class="faixa">${fichas.sort((a, b) => ordem.indexOf(icDe(a)) - ordem.indexOf(icDe(b))).map((x) => html`<button type="button" key=${x.id} onClick=${() => espia(x)}><${Selo} r=${x} k="retrato"/><span>${x.title}</span></button>`)}</div></div>`}
+    ${fichas.length > 0 && html`<div><h3>Nesta cena — toque para olhar sem sair da sessão</h3><div class="chips" style="margin-top:.4rem">${fichas.sort((a, b) => ordem.indexOf(icDe(a)) - ordem.indexOf(icDe(b))).map((x) => html`<${Chip} onClick=${() => espia(x)}><${Mini} r=${x}/>${x.title}<//>`)}</div></div>`}
     ${r.secrets && html`<div class="secreto-b"><details open><summary><${Ic} n="olhoN" t="18"/>Segredos do mestre</summary><p class="txt">${r.secrets}</p></details></div>`}
     ${r.description && html`<div><h3>Descrição</h3><p class="txt">${r.description}</p></div>`}
     ${r.outcomes && html`<div><h3>Desfechos possíveis</h3><p class="txt">${r.outcomes}</p></div>`}
@@ -130,7 +144,7 @@ function monta(e, camp, sis) {
     const n = N.pega(p.npc), nome = (n || p).title || p.name;
     for (let i = 1; i <= p.q; i++) l.push(lutador(n, p.q > 1 ? `${nome} ${i}` : nome, sis));
   }
-  for (const j of camp.players) if (j.ch || j.name) l.push({ id: N.uid(), name: j.ch || j.name, lado: 'jogador', init: '', res: {}, conds: [] });
+  for (const j of camp.players) if ((j.ch || j.name) && !j.absent) l.push({ id: N.uid(), name: j.ch || j.name, lado: 'jogador', init: '', res: structuredClone(j.res || {}), conds: String(j.conds || '').split(',').map((x) => x.trim()).filter(Boolean) });
   return { on: false, round: 1, cur: '', list: l };
 }
 const lutador = (n, name, sis) => ({ id: N.uid(), npc: n ? n.id : '', name, lado: 'mestre', init: '', conds: [], res: Object.fromEntries(sis.res.map((r) => [r.k, n && Number(n.stats[r.k])]).filter(([k, v], i) => v || i === 0).map(([k, v]) => [k, [v || 1, v || 1]])) });
@@ -144,26 +158,27 @@ export function avanca(cb, sentido) {
 }
 export function Combate({ c, id }) {
   const e = N.pega(id), camp = N.pega(c), sis = sistema(camp.system);
-  const volta = camp.live ? `#/c/${c}/sessao` : `#/c/${c}/f/${id}`;
+  const volta = camp && camp.live ? `#/c/${c}/sessao` : `#/c/${c}/f/${id}`;
   useTelaAcesa();
+  useEffect(() => { const a = N.pega(id); if (a && a.t === 'encounter' && a.c === c && !a.combat && camp) N.muda(id, { combat: monta(a, camp, sis) }); }, [id]);
   if (!e || e.t !== 'encounter' || e.c !== c) return html`<${Topo} titulo="Combate" volta=${`#/c/${c}`}/><main><${Vazio}>Este encontro não existe mais.<//></main>`;
   const cb = e.combat, vital = sis.res[0].k;
   const m = (f) => N.muda(id, (a) => ({ combat: f(a.combat) }));
   const mp = (pid, f) => m((k) => ({ ...k, list: k.list.map((p) => (p.id === pid ? f(p) : p)) }));
-  const topo = html`<${Topo} titulo=${cb && cb.on ? `Rodada ${cb.round}` : 'Combate'} sub=${e.title} volta=${volta}><${BtIc} n="busca" rot="Buscar na campanha" onClick=${() => abreBusca(c, true)}/>${cb && html`<${BtIc} n="pontos" rot="Mais ações" onClick=${() => menu(e.title, [['mais', 'Adicionar participante', () => adiciona()], cb.on && ['ajustes', 'Corrigir iniciativas', () => m((k) => ({ ...k, on: false }))], ['lixo', 'Descartar combate', async () => { if (await pergunta({ titulo: 'Descartar o combate?', texto: 'Iniciativas, PV e condições deste combate serão apagados, sem registrar resultado.', ok: 'Descartar', perigo: true })) N.muda(id, { combat: null }); }, true]])}/>`}<//>`;
+  const topo = html`<${Topo} titulo=${cb && cb.on ? `Rodada ${cb.round}` : 'Combate'} sub=${e.title} volta=${volta}><${Bt} ic="busca" k="liso" onClick=${() => abreBusca(c, true)}>Buscar<//><${Bt} ic="classe" k="liso" onClick=${() => N.vai(`#/c/${c}/escudo`)}>Escudo<//>${cb && html`<${BtIc} n="pontos" rot="Mais ações" onClick=${() => menu(e.title, [['mais', 'Adicionar participante', () => adiciona()], cb.on && ['ajustes', 'Corrigir iniciativas', () => m((k) => ({ ...k, on: false }))], ['lixo', 'Descartar combate', async () => { if (await pergunta({ titulo: 'Descartar o combate?', texto: 'Iniciativas, PV e condições deste combate serão apagados, sem registrar resultado.', ok: 'Descartar', perigo: true })) N.muda(id, { combat: null }); }, true]])}/>`}<//>`;
   const adiciona = () => N.abre(function A() {
     const [nome, setNome] = useState(''), [ini, setIni] = useState(''), [pv, setPv] = useState(''), npcs = N.lista('npc', c).sort((a, b) => b.fav - a.fav || N.porTitulo(a, b)).slice(0, 12);
     const poe = (p) => N.fecha(() => m((k) => { const usados = new Set(k.list.map((x) => x.name)); let nm = p.name, i = 2; while (usados.has(nm)) nm = `${p.name} ${i++}`; return { ...k, list: [...k.list, { ...p, name: nm, init: ini }] }; }));
-    return html`<${Campo} num rotulo="Iniciativa" v=${ini} set=${setIni}/>${npcs.length > 0 && html`<div class="rot">Da campanha</div><div class="chips" style="margin-bottom:1rem">${npcs.map((n) => html`<${Chip} onClick=${() => poe(lutador(n, n.title, sis))}>${n.title}<//>`)}</div>`}
+    return html`<${Campo} num rotulo="Iniciativa" v=${ini} set=${setIni}/>${npcs.length > 0 && html`<div class="rot">Da campanha</div><div class="chips" style="margin-bottom:1rem">${npcs.map((n) => html`<${Chip} onClick=${() => poe(lutador(n, n.title, sis))}><${Mini} r=${n}/>${n.title}<//>`)}</div>`}
       <div style="margin-bottom:1.1rem"><${Bt} ic="livro" onClick=${() => escolhe({ c, titulo: 'Quem entra no combate?', tipos: ['npc'], fechaAoTocar: true, toca: (x) => poe(lutador(x, x.title, sis)) })}>Escolher na lista ou no livro<//></div>
       <${Campo} rotulo="Ou improvisar: nome" v=${nome} set=${setNome}/><${Campo} num rotulo=${sis.res[0].l} v=${pv} set=${setPv}/>
       <div class="linha fim"><${Bt} disabled=${!nome.trim()} k="forte" onClick=${() => poe({ ...lutador(null, nome.trim(), sis), res: { [vital]: [Number(pv) || 1, Number(pv) || 1] } })}>Adicionar<//></div>`;
   }, { titulo: 'Adicionar participante' });
   if (!cb) return html`${topo}<main class="solta"><h1>${e.title}</h1>${e.objective && html`<p class="txt" style="margin-top:.7rem">${e.objective}</p>`}
-    <p style="margin:.9rem 0">${e.parts.length ? e.parts.map((p) => `${p.q}× ${(N.pega(p.npc) || p).title || p.name}`).join(', ') : 'Nenhuma criatura neste encontro ainda. Dá para começar assim e adicionar durante o combate.'}</p>
-    <${Bt} k="forte cheio" onClick=${() => N.muda(id, { combat: monta(e, camp, sis) })}>Começar combate<//></main>`;
+    <p style="margin:.9rem 0">${e.parts.length ? e.parts.map((p) => `${p.q}× ${(N.pega(p.npc) || p).title || p.name}`).join(', ') : 'Nenhuma criatura neste encontro ainda. Dá para adicionar durante o combate.'}</p>
+    <p class="sub">Preparando o combate…</p></main>`;
   if (!cb.on) return html`${topo}<main class="jogo"><div><h1>Iniciativa</h1><p class="sub">Cada um rola o dado físico. Digite os resultados.</p></div>
-    <div>${cb.list.map((p) => html`<label class="inis" key=${p.id}><span class="cresce">${p.name}${p.lado === 'jogador' && html`<small style="display:block">Jogador</small>`}</span><input type="number" inputmode="numeric" aria-label=${`Iniciativa de ${p.name}`} value=${p.init} onInput=${(x) => mp(p.id, (k) => ({ ...k, init: x.target.value }))}/><${BtIc} n="x" rot=${`Tirar ${p.name}`} onClick=${(x) => { x.preventDefault(); m((k) => ({ ...k, list: k.list.filter((y) => y.id !== p.id) })); }}/></label>`)}</div>
+    <div>${cb.list.map((p) => html`<label class="inis" key=${p.id}>${N.pega(p.npc) && html`<${Mini} r=${N.pega(p.npc)}/>`}<span class="cresce">${p.name}${p.lado === 'jogador' && html`<small style="display:block">Jogador</small>`}</span><input type="number" inputmode="numeric" aria-label=${`Iniciativa de ${p.name}`} value=${p.init} onInput=${(x) => mp(p.id, (k) => ({ ...k, init: x.target.value }))}/><${BtIc} n="x" rot=${`Tirar ${p.name}`} onClick=${(x) => { x.preventDefault(); m((k) => ({ ...k, list: k.list.filter((y) => y.id !== p.id) })); }}/></label>`)}</div>
     <${Bt} ic="mais" onClick=${adiciona}>Adicionar participante<//></main>
     <div class="rodape"><${Bt} k="forte" disabled=${!cb.list.length} onClick=${() => m((k) => { const l = fila(k.list); return { ...k, on: true, cur: l.some((p) => p.id === k.cur) ? k.cur : (l.find((p) => !p.fora) || l[0]).id }; })}>Ordenar e começar<//></div>`;
   const l = fila(cb.list), vivo = l.filter((p) => p.lado === 'mestre' && !p.fora).length;
@@ -175,6 +190,9 @@ export function Combate({ c, id }) {
       <div class="linha fim"><${Bt} onClick=${() => N.fecha()}>Voltar ao combate<//><${Bt} k="forte" onClick=${() => {
       N.muda(id, (a) => ({ combat: null, results: [...a.results, { d: N.hoje(), t }] }));
       const S = N.pega(s); if (S) N.muda(s, S.done ? { summary: [S.summary, t].filter(Boolean).join('\n') } : { log: [...S.log, { id: N.uid(), t, sc: '' }] });
+      registraDiario(c, 'Combate', e.title, t, id);
+      const jogs = cb.list.filter((p) => p.lado === 'jogador');
+      if (jogs.length) N.muda(c, (a) => ({ players: a.players.map((j) => { const p = jogs.find((x) => x.name === (j.ch || j.name)); return p ? { ...j, res: { ...(j.res || {}), ...p.res }, conds: p.conds.join(', ') } : j; }) }));
       N.vai(volta); N.avisar(S ? 'Resultado guardado na sessão.' : 'Resultado guardado no encontro.');
     }}>Encerrar combate<//></div>`;
   }, { titulo: 'Encerrar combate' });
@@ -182,7 +200,7 @@ export function Combate({ c, id }) {
     ${vivo === 0 && cb.list.some((p) => p.lado === 'mestre') && html`<div class="aviso"><p>Todos os inimigos caíram.</p><${Bt} k="forte" onClick=${encerra}>Encerrar combate<//></div>`}
     <div>${l.map((p) => html`<${Lutador} key=${p.id} p=${p} vez=${p.id === cb.cur} sis=${sis} mp=${(f) => mp(p.id, f)} tira=${() => m((k) => { const a = k.cur === p.id && k.list.length > 1 ? avanca(k, 1) : k; return { ...a, list: a.list.filter((x) => x.id !== p.id) }; })}/>`)}</div>
     <${Bt} onClick=${encerra}>Encerrar combate<//></main>
-    <div class="rodape"><${Bt} ic="volta" rot="Turno anterior" onClick=${() => m((k) => avanca(k, -1))}/><${Bt} k="forte" onClick=${() => { m((k) => avanca(k, 1)); setTimeout(() => { const v = document.querySelector('.turno.vez'); if (v) v.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60); }}>Próximo turno<//></div>`;
+    <div class="rodape">${camp.live && html`<${Bt} ic="scene" onClick=${() => N.vai(volta)}>Cena<//>`}<${Bt} ic="volta" rot="Turno anterior" onClick=${() => m((k) => avanca(k, -1))}/><${Bt} k="forte" onClick=${() => { m((k) => avanca(k, 1)); setTimeout(() => { const v = document.querySelector('.turno.vez'); if (v) v.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60); }}>Próximo turno<//></div>`;
 }
 function Lutador({ p, vez, sis, mp, tira }) {
   const vital = sis.res[0].k, pv = p.res[vital], n = N.pega(p.npc);
@@ -199,10 +217,13 @@ function Lutador({ p, vez, sis, mp, tira }) {
   }, { titulo: `Condições de ${p.name}` });
   const def = n && n.stats.defesa, metade = pv && pv[0] > 0 && pv[0] <= pv[1] / 2;
   const mais = () => menu(p.name, [n && ['npc', 'Ver ficha', () => espia(n)], ['certo', 'Condições', conds], ['olhoN', p.fora ? 'Voltar à ordem de turnos' : 'Tirar da ordem (caído, fugiu)', () => mp((x) => ({ ...x, fora: !x.fora }))], ['lixo', 'Remover do combate', tira, true]]);
-  return html`<div class=${'turno' + (vez ? ' vez' : '') + (p.fora ? ' fora' : '')} aria-current=${vez ? 'true' : null}><div class="linha" style="flex-wrap:nowrap"><span class="ini" aria-label="Iniciativa">${p.init === '' ? '–' : p.init}</span>${n && html`<${Selo} r=${n}/>`}
-    <button type="button" class="nm" onClick=${() => (n ? espia(n) : mais())}>${p.name}<small>${[p.lado === 'jogador' && 'Jogador', temValor(def) && `${(sis.npc.find((f) => f.k === 'defesa') || {}).l} ${def}`, p.fora && 'fora de combate', !p.fora && metade && (sis.metade || 'metade ou menos')].filter(Boolean).join(', ')}</small></button><${BtIc} n="pontos" rot=${`Ações de ${p.name}`} onClick=${mais}/></div>
+  return html`<div class=${'turno' + (vez ? ' vez' : '') + (p.fora ? ' fora' : '')} aria-current=${vez ? 'true' : null}><div class="linha" style="flex-wrap:nowrap"><span class="ini" aria-label="Iniciativa">${p.init === '' ? '–' : p.init}</span>
+    ${n ? html`<button type="button" class="mini-bt" aria-label=${`Ver ficha de ${p.name}`} onClick=${() => espia(n)}><${Mini} r=${n}/></button>` : html`<span class="semimg"><${Ic} n="npc"/></span>`}
+    <button type="button" class="nm" onClick=${() => (n ? espia(n) : mais())}>${p.name}<small>${[p.lado === 'jogador' && 'Jogador', temValor(def) && `${(sis.npc.find((f) => f.k === 'defesa') || {}).l} ${def}`, p.fora && 'fora de combate', !p.fora && metade && (sis.metade || 'metade ou menos')].filter(Boolean).join(', ')}</small></button>
+    ${n && html`<${Bt} k="liso" ic="fichas" onClick=${() => espia(n)}>Ficha<//>`}<${BtIc} n="pontos" rot=${`Ações de ${p.name}`} onClick=${mais}/></div>
     ${pv && html`<div class=${'barra' + (pv[0] <= pv[1] / 4 ? ' fim' : metade ? ' metade' : '')}><i style=${`width:${(100 * pv[0]) / pv[1]}%`}></i></div>
       <div class="dano">${[-5, -1].map((d) => html`<${Bt} k="menos" rot=${`Dano ${-d} em ${p.name}`} onClick=${() => mp((x) => aplica(x, vital, d, vital))}>−${-d}<//>`)}<${Bt} rot=${`${sis.res[0].l} de ${p.name}: ${pv[0]} de ${pv[1]}. Digitar dano ou cura`} onClick=${() => valor(vital, sis.res[0].l)}><span>${pv[0]}<small>/${pv[1]}</small></span><//>${[1, 5].map((d) => html`<${Bt} k="mais" rot=${`Cura ${d} em ${p.name}`} onClick=${() => mp((x) => aplica(x, vital, d, vital))}>+${d}<//>`)}</div>`}
     ${sis.res.slice(1).filter((r) => p.res[r.k]).map((r) => html`<div class="recurso"><span>${r.l}</span><${Bt} onClick=${() => valor(r.k, r.l)}>${p.res[r.k][0]}/${p.res[r.k][1]}<//></div>`)}
-    <div class="chips" style="margin-top:.5rem">${p.conds.map((t) => html`<${Chip} on k="cd" onClick=${() => mp((x) => ({ ...x, conds: x.conds.filter((y) => y !== t) }))}>${t}<${Ic} n="x" t="15"/><//>`)}<${Chip} onClick=${conds}><${Ic} n="mais" t="16"/>Condição<//></div></div>`;
+    <div class="chips" style="margin-top:.5rem">${p.conds.map((t) => html`<${Chip} on k="cd" onClick=${() => { const campId = (N.todos().find((e) => e.combat && e.combat.list.some((y) => y.id === p.id)) || {}).c; if (!campId || !abreCondicao(campId, t)) mp((x) => ({ ...x, conds: x.conds.filter((y) => y !== t) })); }}>${t}<${Ic} n="x" t="15"/><//>`)}<${Chip} onClick=${conds}><${Ic} n="mais" t="16"/>Condição<//></div>
+    ${p.conds.length > 0 && html`<p class="sub" style="margin:.3rem 0 0">Toque numa condição para ler sua anotação (se houver); sem anotação, o toque remove.</p>`}</div>`;
 }

@@ -28,15 +28,24 @@ export function exemplos() {
   const c1 = a('scene', { title: 'Chegada ao porto', session: s1, order: 0, status: 'preparada', kind: 'Interação', objective: 'Apresentar a vila e plantar a primeira pista.', readAloud: 'O ônibus para diante de um porto vazio. Nenhuma gaivota, nenhum pescador. No alto da pedra, o farol está apagado.', clues: pista('Pegadas molhadas saindo do mar em direção ao farol', 'O dono do bar tem a chave do depósito'), secrets: 'O faroleiro desapareceu há três noites.', outcomes: 'Vão ao farol de noite, ou esperam o dia e perdem o rastro.' });
   const c2 = a('scene', { title: 'Dentro do farol', session: s1, order: 1, status: 'preparada', kind: 'Investigação', objective: 'Encontrar o diário e a passagem para o porão.', readAloud: 'A porta range. O ar aqui dentro é mais frio que o da rua, e o chão está molhado.', clues: pista('Marcas de arrasto na frente da estante', 'O diário para de repente numa terça-feira'), secrets: 'Seu Tomás escuta tudo do porão.', counters: [{ id: uid(), l: 'Rodadas de investigação', n: 0, max: 4 }] });
   const c3 = a('scene', { title: 'O que veio com a maré', session: s1, order: 2, status: 'rascunho', kind: 'Combate', objective: 'Sobreviver até alguém acender o farol.', readAloud: 'A névoa engole o cais. Alguma coisa respira embaixo da água.' });
-  lig(c1, vila); lig(c2, farol, porao, diario, tomas, mapa, r1); lig(c3, farol, vulto, enc, mapa); lig(farol, mapa); lig(tomas, porao);
+  lig(c1, vila, tomas, diario, r1); lig(c2, farol, porao, diario, tomas, mapa, r1); lig(c3, farol, porao, vulto, afog, enc, mapa, r1); lig(farol, mapa, enc); lig(tomas, porao, diario); lig(enc, mapa, vulto, afog);
 
   const B = nova()('campaign', { name: 'A Coroa de Cinzas (exemplo)', system: 'dnd', opened: 1, desc: 'Um reino dividido procura a coroa do antigo rei antes que o usurpador a encontre.' });
   const b = nova(B);
   const taverna = b('place', { title: 'Taverna do Javali Dourado', description: 'Ponto de encontro de viajantes, com lareira e quartos no andar de cima.', secrets: 'A dona é informante da guarda real.' });
   const rav = b('npc', { title: 'Capitã Ravena', fav: true, stats: { pv: 65, defesa: 17, nd: '5', desl: '9 m', ataques: 'Espada longa: +7, 1d8+4 cortante' }, description: 'Mercenária a serviço do usurpador, honrada à sua maneira.', secrets: 'Pode virar aliada se o grupo poupar seus soldados.' });
   const moeda = b('item', { title: 'Moeda do brasão riscado', key: true, stats: { tipo: 'Outro', rar: 'Mundano' }, description: 'Moeda antiga com o brasão real riscado a faca.', holder: { id: rav } });
+  const estrada = b('place', { title: 'Estrada do Javali', description: 'Curva fechada entre pinheiros, com uma carroça atravessada.', secrets: 'Dois bandidos esperam atrás das pedras, fora da vista da estrada.', tags: 'estrada, emboscada' });
+  const regraB = b('rule', { title: 'Emboscada na mesa', fav: true, summary: 'Combinado do grupo: quem percebe a emboscada age primeiro na cena; os dados continuam físicos.', tags: 'casa, combate' });
+  const mapaB = b('map', { title: 'Curva da estrada', cols: 14, rows: 10, tags: 'estrada', els: [
+    { t: 'hall', x: 0, y: 4, w: 14, h: 2, name: 'Estrada', pub: true },
+    { t: 'room', x: 5, y: 1, w: 4, h: 3, name: 'Pedras', hid: true },
+    { t: 'sym', k: 'arvore', x: 2.5, y: 2.5, a: 0, z: 1.2 }, { t: 'sym', k: 'arvore', x: 11.5, y: 7.5, a: 0, z: 1.2 },
+    { t: 'mark', k: 'npc', x: 7.5, y: 4.5, ref: rav, hid: true }, { t: 'mark', k: 'item', x: 7.5, y: 5.5, ref: moeda, hid: true }] });
+  const encB = b('encounter', { title: 'Emboscada da capitã', place: estrada, objective: 'Apresentar a Capitã Ravena e a moeda do brasão riscado.', terrain: 'Carroça atravessada e pedras como cobertura.', parts: [{ id: uid(), npc: rav, name: 'Capitã Ravena', q: 1 }], notes: 'Ravena recua se perder metade dos PV ou se o grupo mostrar a moeda.', rewards: 'A moeda do brasão riscado.' });
   const bs = b('session', { title: 'Sessão 1' });
   const bc = b('scene', { title: 'Emboscada na estrada', session: bs, status: 'preparada', kind: 'Combate', objective: 'Primeiro combate e apresentação da capitã.', readAloud: 'A carroça para. Da floresta, ouve-se o estalo de galhos.', clues: pista('Um dos bandidos carrega uma moeda com o brasão riscado') });
-  [rav, moeda].forEach((x) => b('link', { a: bc, b: x })); b('link', { a: taverna, b: rav });
+  [rav, moeda, taverna, estrada, regraB, mapaB, encB].forEach((x) => b('link', { a: bc, b: x }));
+  b('link', { a: taverna, b: rav }); b('link', { a: estrada, b: mapaB }); b('link', { a: encB, b: mapaB });
   return out;
 }

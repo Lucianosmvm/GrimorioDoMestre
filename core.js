@@ -19,7 +19,7 @@ export const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 const VAZIOS = {
   pack: { name: '', system: '', records: [] },
   system: { name: '', desc: '', base: '', res: [], npcF: [], itemF: [], conds: [] },
-  campaign: { name: '', img: '', system: 'ordem', desc: '', status: 'preparacao', players: [], next: '', archived: false, live: null, opened: 0 },
+  campaign: { name: '', img: '', system: 'ordem', desc: '', status: 'preparacao', players: [], next: '', archived: false, live: null, opened: 0, model: '', tone: '', duration: '', partyLevel: '', threat: '', secret: '' },
   chapter: { title: '', order: 0, notes: '' },
   session: { title: '', order: 0, chapter: '', date: '', summary: '', pending: '', log: [], done: false },
   scene: { title: '', order: 0, session: '', kind: '', status: 'rascunho', img: '', objective: '', readAloud: '', description: '', clues: [], secrets: '', outcomes: '', notes: '', counters: [], tags: '' },
@@ -28,8 +28,11 @@ const VAZIOS = {
   item: { title: '', img: '', key: false, description: '', effect: '', stats: {}, holder: null, history: [], secrets: '', notes: '', tags: '' },
   rule: { title: '', kind: 'Regra', stats: {}, summary: '', ref: '', fav: false, tags: '' },
   encounter: { title: '', objective: '', terrain: '', place: '', parts: [], rewards: '', notes: '', combat: null, results: [], tags: '' },
-  map: { title: '', cols: 14, rows: 18, grid: 'quadrada', snap: true, scaleTxt: '1,5 m', bg: '', bgOp: 1, els: [], tags: '' },
-  note: { title: '', text: '', parent: '', folder: false, closed: false, order: 0 },
+  map: { title: '', cols: 14, rows: 18, grid: 'quadrada', snap: true, scaleTxt: '1,5 m', scaleNum: 1.5, scaleUnit: 'm', bg: '', bgOp: 1, els: [], tags: '' },
+  clock: { title: '', kind: 'Ameaça', seg: 6, done: 0, consequence: '', deadline: '', notes: '', ref: '', tags: '' },
+  diary: { title: '', kind: 'Decisão', text: '', date: '', done: false, ref: '', tags: '' },
+  lib: { title: '', kind: '', system: '', data: {}, tags: '' },
+  gen: { title: '', kind: 'nome', genre: 'geral', text: '', tags: '' },
   link: { a: '', b: '' },
 };
 export const TIPOS_REG = Object.keys(VAZIOS);
@@ -51,7 +54,7 @@ export function normaliza(r) {
     out.rows = Math.min(80, Math.max(4, Math.round(out.rows)));
     const n = (o, ...ks) => ks.every((k) => Number.isFinite(o[k]));
     out.els = out.els.filter((e) => e && typeof e === 'object' && (
-      ['room', 'hall', 'area'].includes(e.t) ? n(e, 'x', 'y', 'w', 'h')
+      ['room', 'hall', 'area', 'fog'].includes(e.t) ? n(e, 'x', 'y', 'w', 'h')
         : e.t === 'wall' ? n(e, 'x1', 'y1', 'x2', 'y2')
           : ['door', 'window', 'sym', 'mark', 'text'].includes(e.t) && n(e, 'x', 'y')))
       .map((e) => ({ ...e, id: e.id || uid() }));
@@ -220,7 +223,7 @@ export async function guardaImg(arquivo, max = 1400) {
     return { id, w: cv.width, h: cv.height };
   } finally { URL.revokeObjectURL(url); }
 }
-export const idsImg = (r) => [r.img, r.bg].filter((x) => typeof x === 'string' && x);
+export const idsImg = (r) => [r.img, r.bg, r.data && r.data.img, r.data && r.data.bg].filter((x) => typeof x === 'string' && x);
 async function limpaImagens() {
   const usadas = new Set(todos().flatMap(idsImg));
   const ids = await espera(bd.transaction('imgs').objectStore('imgs').getAllKeys());
@@ -229,7 +232,7 @@ async function limpaImagens() {
 }
 
 /* ───────── Ligações: valem nos dois sentidos ───────── */
-const NAVEGAVEL = new Set(['scene', 'place', 'npc', 'item', 'rule', 'encounter', 'map']);
+const NAVEGAVEL = new Set(['scene', 'place', 'npc', 'item', 'rule', 'encounter', 'map', 'clock', 'diary']);
 
 /** Referências que o próprio registro guarda (onde o item está, quem participa do encontro etc.). */
 function refs(r) {
@@ -237,6 +240,7 @@ function refs(r) {
   if (r.t === 'item') return r.holder && r.holder.id ? [[r.holder.id, 'está com', 'guarda']] : [];
   if (r.t === 'encounter') return [...(r.place ? [[r.place, 'acontece em', 'encontro aqui']] : []), ...r.parts.filter((p) => p.npc).map((p) => [p.npc, 'participa', 'participa do encontro'])];
   if (r.t === 'map') return r.els.filter((e) => e.ref).map((e) => [e.ref, 'marcado no mapa', 'marcado no mapa']);
+  if ((r.t === 'clock' || r.t === 'diary') && r.ref) return [[r.ref, 'ligado a', r.t === 'clock' ? 'relógio ligado' : 'no diário']];
   return [];
 }
 export function relacoes(id) {
@@ -283,9 +287,9 @@ export function exclui(id) {
       if (r.parts.some((p) => p.npc === id)) muda(r.id, { parts: r.parts.map((p) => (p.npc === id ? { ...p, npc: '' } : p)) });
     }
     if (r.t === 'map' && r.els.some((e) => e.ref === id)) muda(r.id, { els: r.els.map((e) => (e.ref === id ? { ...e, ref: '', name: e.name || nome } : e)) });
-    if (r.t === 'note' && r.parent === id) muda(r.id, { parent: eu.parent || '' });
     if (r.t === 'session' && r.chapter === id) muda(r.id, { chapter: '' });
     if (r.t === 'scene' && r.session === id) muda(r.id, { session: '' });
+    if ((r.t === 'clock' || r.t === 'diary') && r.ref === id) muda(r.id, { ref: '' });
   }
   const camp = pega(eu.c);
   if (camp && camp.live) {

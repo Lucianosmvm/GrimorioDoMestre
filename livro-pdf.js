@@ -77,14 +77,86 @@ export const juntaPdf = (id, depois) => escolheArquivo('application/pdf', async 
     abertos.delete(id);
     const q = certo ? await tiraFiguras(d, id) : 0;
     d.destroy();
-    N.avisar(certo ? `Pronto: ${q} fichas com imagem.` : `PDF guardado, mas ele tem ${n} páginas e eu esperava ${l.folhas}. As imagens não foram colocadas, e as fichas podem abrir em outra página.`, null, 6000);
-    if (depois) depois();
+    if (depois) depois(q, certo);
+    else N.avisar(certo ? `Pronto: ${q} fichas com imagem.` : `PDF guardado, mas ele tem ${n} páginas e eu esperava ${l.folhas}. As imagens não foram colocadas, e as fichas podem abrir em outra página.`, null, 6000);
   } catch (e) { N.avisar(e && e.name === 'QuotaExceededError' ? 'Não há espaço neste aparelho para guardar o PDF.' : 'Não consegui abrir esse arquivo. Escolha o PDF do livro.', null, 6000); }
 });
 export const tiraPdf = (id) => { abertos.delete(id); const n = LIVROS.findIndex((x) => x.id === id); return N.apagaPdfs([id, ...Object.keys(FIGURAS).filter((k) => FIGURAS[k][0] === n).map((k) => 'fig-' + k)]); };
 export const temPdf = (id) => N.pdfs.has(id);
 export const livroPdf = (id) => LIVROS.find((x) => x.id === id);
 
+/** Estado de cada livro do sistema: fichas liberadas, PDF juntado e figuras já tiradas dele. */
+export function estadoLivros(sistemaId) {
+  const packs = N.livrosDe(sistemaId);
+  const conhecidos = N.baseDoSistema(sistemaId) === 'ordem' ? LIVROS : [];
+  const ids = [...new Set([...conhecidos.map((x) => x.id), ...packs.map((x) => x.id)])];
+  return ids.map((id) => {
+    const conhecido = livroPdf(id), pack = packs.find((x) => x.id === id);
+    const n = LIVROS.findIndex((x) => x.id === id);
+    const chaves = n < 0 ? [] : Object.keys(FIGURAS).filter((k) => FIGURAS[k][0] === n);
+    return {
+      id, nome: (pack && pack.name) || conhecido.nome, pack, conhecido,
+      fichas: pack ? pack.records.length : 0,
+      pdf: temPdf(id),
+      figuras: chaves.filter((k) => N.pdfs.has('fig-' + k)).length,
+      figurasTotal: chaves.length,
+    };
+  });
+}
+
+/**
+ * Cartão permanente dos livros e das imagens. Fica no painel e em Ajustes:
+ * dispensar um convite nunca esconde o caminho para juntar o PDF depois.
+ */
+export function CartaoLivros({ sistema, c, aoTirar }) {
+  const livros = estadoLivros(sistema);
+  if (!livros.length) return null;
+  const verImagens = () => { if (c) N.vai(`#/c/${c}/fichas/criatura/livro`); };
+  const juntar = (l) => juntaPdf(l.id, (q, certo) => {
+    if (certo) N.avisar(`Pronto: ${q} fichas de ${l.nome} com imagem, só neste aparelho.`, c ? ['Ver fichas com imagem', verImagens] : null, 8000);
+    else N.avisar(`PDF de ${l.nome} guardado, mas o número de páginas não bate com o esperado. As imagens não foram colocadas; confira se é o PDF certo e tente trocar.`, null, 8000);
+  });
+  return html`<section class="livros-cartao" aria-label="Livros e imagens do livro">
+    <div class="entre"><h2><${Ic} n="livro" t="20"/> Livros e imagens</h2></div>
+    <p class="sub">O PDF fica só neste aparelho: não vai para o site nem para o backup. O app tira as figuras dele e coloca nas fichas.</p>
+    ${livros.map((l) => html`<div class="livro-linha" key=${l.id}>
+      <div class="cresce"><strong>${l.nome}</strong>
+        <small class="estado-livro">
+          <span>${l.pack ? `✓ Fichas liberadas (${l.fichas})` : '○ Fichas não liberadas neste aparelho'}</span>
+          <span>${l.conhecido ? (l.pdf ? '✓ PDF juntado' : '○ PDF não juntado') : '○ Sem mapa de figuras para este livro'}</span>
+          ${l.conhecido && html`<span>${l.figuras ? `✓ Imagens prontas: ${l.figuras} de ${l.figurasTotal}` : `○ Imagens faltando (${l.figurasTotal} figuras no livro)`}</span>`}
+        </small></div>
+      <div class="livro-acoes">
+        ${l.conhecido && html`<${Bt} ic="camera" k=${l.pdf ? '' : 'forte'} onClick=${() => juntar(l)}>${l.pdf ? 'Trocar PDF do livro' : 'Juntar PDF do livro'}<//>`}
+        ${c && l.figuras > 0 && html`<${Bt} ic="olho" onClick=${verImagens}>Ver fichas com imagem<//>`}
+        ${l.pack && aoTirar && html`<${BtIc} n="lixo" rot=${`Tirar ${l.nome} deste aparelho`} onClick=${() => aoTirar(l)}/>`}
+      </div>
+    </div>`)}
+  </section>`;
+}
+
+/** Faixa fina do painel: convida a juntar o PDF sem empurrar a mesa para baixo. Dispensar vale por 7 dias; o caminho permanente fica em Ajustes › Livros e imagens. */
+export function FaixaLivros({ sistema, c }) {
+  const [, forca] = useState(0);
+  const falta = estadoLivros(sistema).filter((l) => l.conhecido && !l.figuras);
+  const dispensada = Number(localStorage.getItem('gm-faixa-pdf') || 0) > Date.now() - 7 * 864e5;
+  if (!falta.length || dispensada) return null;
+  const l = falta[0];
+  const juntar = () => juntaPdf(l.id, (q, certo) => {
+    if (certo) N.avisar(`Pronto: ${q} fichas de ${l.nome} com imagem, só neste aparelho.`, c ? ['Ver fichas com imagem', () => N.vai(`#/c/${c}/fichas/criatura/livro`)] : null, 8000);
+    else N.avisar(`PDF de ${l.nome} guardado, mas o número de páginas não bate com o esperado. Confira se é o PDF certo e troque em Ajustes › Livros e imagens.`, null, 8000);
+  });
+  return html`<div class="faixa-livro" role="note">
+    <span class="cresce"><strong>Imagens do livro faltando.</strong> Juntar o PDF do livro coloca as imagens nas fichas; ele fica só neste aparelho.</span>
+    <${Bt} ic="camera" k="forte" onClick=${juntar}>Juntar PDF do livro<//>
+    <${BtIc} n="x" rot="Dispensar por enquanto" onClick=${() => { localStorage.setItem('gm-faixa-pdf', String(Date.now())); forca((v) => v + 1); }}/>
+  </div>`;
+}
+
+/** Compatibilidade: o convite antigo virou a faixa fina acima. */
+export function FaltaPdf({ sistema, c }) {
+  return html`<${FaixaLivros} sistema=${sistema} c=${c}/>`;
+}
 function Folha({ id, folha, larg, k }) {
   const ref = useRef(), [e, setE] = useState('lendo');
   useEffect(() => { let v = true; setE('lendo'); pinta(id, folha, ref.current, larg, () => v).then(() => v && setE('')).catch(() => v && setE('erro')); return () => { v = false; }; }, [id, folha, larg]);
@@ -95,7 +167,11 @@ export function NoLivro({ r }) {
   const p = paginaDe(r);
   if (!p) return null;
   const tem = temPdf(p.l.id), abre = () => N.abre(Leitor, { titulo: r.title, r, p });
-  return html`<button type="button" class="nolivro" onClick=${tem ? abre : () => juntaPdf(p.l.id, abre)}>${tem ? html`<${Folha} id=${p.l.id} folha=${p.folha} larg=${220} k="folhinha"/>` : html`<span class="folhinha semf"><${Ic} n="livro" t="30"/></span>`}
+  const juntar = () => juntaPdf(p.l.id, (q, certo) => {
+    if (!certo) N.avisar('PDF guardado, mas o número de páginas não bate com o esperado. Confira se é o PDF certo; as imagens não foram colocadas.', null, 8000);
+    abre();
+  });
+  return html`<button type="button" class="nolivro" onClick=${tem ? abre : juntar}>${tem ? html`<${Folha} id=${p.l.id} folha=${p.folha} larg=${220} k="folhinha"/>` : html`<span class="folhinha semf"><${Ic} n="livro" t="30"/></span>`}
     <span class="cresce"><strong>Ver no livro, página ${p.imp}</strong><small>${tem ? 'Texto completo e ilustração. Dá para recortar a figura para esta ficha.' : `Escolha o PDF de ${p.l.nome} no seu celular. Ele fica só neste aparelho.`}</small></span></button>`;
 }
 function Leitor({ r, p }) {

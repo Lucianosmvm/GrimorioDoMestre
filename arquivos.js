@@ -14,6 +14,7 @@ export const exportaTudo = () => pacote('backup', N.todos());
 export const exportaSistema = (id) => pacote('sistema', [N.pega(id)]);
 export function regsDaCampanha(c) { const s = N.pega(N.pega(c).system); return [N.pega(c), ...N.todos().filter((r) => r.c === c), ...(s && s.t === 'system' ? [s] : [])]; }
 export const exportaCampanha = (c) => pacote('campanha', regsDaCampanha(c));
+export const exportaBiblioteca = () => pacote('biblioteca', N.todos().filter((r) => r.t === 'lib' || r.t === 'gen'));
 
 /** Abre os livros que vêm com o app. O arquivo é cifrado: sem o código, ninguém lê. */
 export async function abreLivros(codigo) {
@@ -42,14 +43,14 @@ export function confere(texto) {
   }
   if (j.app !== APP || !Array.isArray(j.records)) throw new Error('O arquivo não é um backup do Grimório do Mestre.');
   if (typeof j.version !== 'number' || j.version > VERSAO) throw new Error('O arquivo foi criado por uma versão mais nova do app. Atualize o app e tente de novo.');
-  if (j.version < VERSAO || !['backup', 'campanha', 'sistema'].includes(j.kind)) throw new Error('A versão deste arquivo não é compatível com o app.');
+  if (j.version < VERSAO || !['backup', 'campanha', 'sistema', 'biblioteca'].includes(j.kind)) throw new Error('A versão deste arquivo não é compatível com o app.');
   const ids = new Set(), tipos = new Map();
   for (const r of j.records) {
     if (!r || typeof r !== 'object' || typeof r.id !== 'string' || !r.id || !N.TIPOS_REG.includes(r.t)) throw new Error('O arquivo está danificado: há um registro que o app não reconhece.');
     if (ids.has(r.id)) throw new Error('O arquivo está danificado: há registros repetidos.');
     ids.add(r.id); tipos.set(r.id, r.t);
   }
-  for (const r of j.records) if (r.t !== 'system' && r.t !== 'campaign' && r.t !== 'pack' && tipos.get(r.c) !== 'campaign') throw new Error('O arquivo está danificado: há fichas sem campanha.');
+  for (const r of j.records) if (!['system', 'campaign', 'pack', 'lib', 'gen'].includes(r.t) && tipos.get(r.c) !== 'campaign') throw new Error('O arquivo está danificado: há fichas sem campanha.');
   const imgs = (Array.isArray(j.images) ? j.images : []).filter((i) => i && typeof i.id === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(i.data)).map(({ id, data }) => ({ id, data }));
   const regs = j.records.map(N.normaliza).filter((r) => r.t !== 'link' || (ids.has(r.a) && ids.has(r.b)));
   return { kind: j.kind, regs, imgs };
